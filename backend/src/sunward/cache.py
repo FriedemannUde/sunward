@@ -2,14 +2,9 @@
 
 import hashlib
 import json
-import os
 import tempfile
 from pathlib import Path
 from typing import Any
-
-
-def default_cache_dir() -> Path:
-    return Path(os.environ.get("SUNWARD_CACHE_DIR") or Path.home() / ".cache" / "sunward")
 
 
 def cache_key(parts: Any) -> str:

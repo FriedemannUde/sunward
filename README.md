@@ -19,11 +19,13 @@ Open-Meteo client and CLI. See the [architecture decisions](docs/decisions/).
 ```sh
 cd backend
 uv sync
+uv run sunward places import                          # GeoNames → local catalogue
 uv run sunward day sa --from München --max-drive 2h   # add --json for agents
 uv run pytest && uv run ruff check . && uv run mypy src tests
 ```
 
-Forecasts are cached in `~/.cache/sunward` (override with `SUNWARD_CACHE_DIR`).
+Downloads and forecasts are cached in `~/.cache/sunward` (`SUNWARD_CACHE_DIR`);
+the place catalogue lives in `~/.local/share/sunward` (`SUNWARD_DATA_DIR`).
 
 ![Prototype map with clustered daily sunshine values](docs/assets/prototype-map.png)
 

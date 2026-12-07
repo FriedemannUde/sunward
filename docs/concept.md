@@ -84,7 +84,8 @@ baseline: dark UI, single amber accent, Inter + Space Grotesk.
 ## 5. Domain model
 
 ```text
-Place        id, name, lat, lon, elevation_m, kind (town | peak | station), source_id
+Place        id, name, lat, lon, elevation_m, kind (town | peak | station),
+             population, country_code, source_id
 DailyWeather place_id, date, sunshine_h, daylight_h, tmax_c, tmin_c,
              precipitation_mm, precipitation_h, gust_max_kmh, run
 ForecastRun  model, reference_model, reference_run, fetched_at (decision 0005)
@@ -125,7 +126,7 @@ The prototype ran this client-side on 104 places (O(n³), fine). Real data
 | --- | --- | --- |
 | Forecast | Open-Meteo `/v1/forecast`, daily | Free for non-commercial use; commercial needs a paid plan. Multi-location requests; limit ~600 location-calls/min |
 | Models | Open-Meteo best match (DWD ICON-D2/ICON-EU in the region) | Later: compare models (ICON-D2, MeteoSwiss ICON-CH, ECMWF) |
-| Places | GeoNames `cities500` + peaks, filtered by region | CC BY 4.0 |
+| Places | GeoNames `cities500` + curated peaks, filtered by region ([decision 0006](decisions/0006-place-catalogue.md)) | CC BY 4.0 |
 | Base map | OpenFreeMap vector tiles | No key |
 | Satellite, terrain | MapTiler (free key) | Esri tiles were used in the prototype only |
 | Travel time | openrouteservice matrix + isochrones (free key) | Until then: estimate `distance × 1.35 / 85 km/h + 12 min` |
@@ -226,7 +227,8 @@ Each cloud step adds a note in `docs/learning/`.
 
 - Region for the MVP: Alps and foreland (lon 8.9–13.9, lat 46.75–48.85, as in
   the prototype) or all of Germany/Austria/Switzerland?
-- Place density: towns ≥ 500 inhabitants, plus peaks/stations with lifts?
+- Place density: towns ≥ 1,000 for now (decision 0006); peaks and lift
+  stations from GeoNames or a curated list?
 - Cluster similarity thresholds: absolute (2 h) or relative to daylight?
 - Store: plain files first, or SQLite/DuckDB locally?
 - Ranking: currently most sunshine (to 0.1 h) within the drive limit, shorter

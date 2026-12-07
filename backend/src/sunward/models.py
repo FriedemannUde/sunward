@@ -24,6 +24,8 @@ class Place(Frozen):
     lon: float = Field(ge=-180, le=180)
     elevation_m: float | None = None
     kind: PlaceKind
+    population: int | None = Field(default=None, ge=0)
+    country_code: str | None = Field(default=None, pattern=r"^[A-Z]{2}$")
     source_id: str
 
 

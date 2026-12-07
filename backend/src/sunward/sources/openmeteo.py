@@ -154,6 +154,7 @@ class OpenMeteoClient:
             except (ValidationError, OpenMeteoError):
                 log.warning("ignoring invalid cache entry %s", key)
 
+        log.info("fetching forecasts for %d places", len(batch))
         response = self._get(f"{self.config.base_url}/v1/forecast", params, locations=len(batch))
         fetched_at = self._now()
         locations = _parse_locations(response)

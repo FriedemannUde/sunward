@@ -3,20 +3,24 @@
 import datetime as dt
 import logging
 import re
+from collections import Counter
 from typing import Annotated
 from zoneinfo import ZoneInfo
 
 import httpx
 import typer
 
-from sunward import strings
-from sunward.cache import JsonCache, default_cache_dir
-from sunward.models import DayRanking
-from sunward.places import resolve_origin, seed_places
+from sunward import config, strings
+from sunward.cache import JsonCache
+from sunward.models import DayRanking, Place
+from sunward.places import PlacesNotImportedError, load_places, resolve_origin, save_places
 from sunward.ranking import rank_day
+from sunward.sources import geonames
 from sunward.sources.openmeteo import OpenMeteoClient, OpenMeteoConfig, OpenMeteoError
 
 app = typer.Typer(no_args_is_help=True, help="Find sunny places within reach.")
+places_app = typer.Typer(no_args_is_help=True, help="Manage the place catalogue.")
+app.add_typer(places_app, name="places")
 
 _DAY_ALIASES = {"heute": 0, "today": 0, "morgen": 1, "tomorrow": 1}
 _WEEKDAYS = ("mo", "di", "mi", "do", "fr", "sa", "so")
@@ -49,8 +53,39 @@ def parse_duration(value: str) -> int:
 
 
 @app.callback()
-def main(verbose: Annotated[bool, typer.Option("--verbose", "-v")] = False) -> None:
-    logging.basicConfig(level=logging.INFO if verbose else logging.WARNING, format="%(message)s")
+def main(
+    quiet: Annotated[bool, typer.Option("--quiet", "-q", help="Warnings only")] = False,
+) -> None:
+    """Progress goes to stderr, results to stdout."""
+    logging.basicConfig(level=logging.WARNING, format="%(message)s")
+    logging.getLogger("sunward").setLevel(logging.WARNING if quiet else logging.INFO)
+
+
+def _load_places() -> tuple[Place, ...]:
+    try:
+        return load_places(config.data_dir())
+    except PlacesNotImportedError as e:
+        typer.echo(str(e), err=True)
+        raise typer.Exit(1) from None
+
+
+@places_app.command("import")
+def import_places(
+    min_population: Annotated[
+        int, typer.Option(min=0, help="Minimum population of a town")
+    ] = config.MIN_POPULATION,
+) -> None:
+    """Import towns in the region from GeoNames into the local store."""
+    try:
+        with httpx.Client(headers={"User-Agent": OpenMeteoConfig.user_agent}) as http:
+            places = geonames.import_places(http, config.cache_dir(), config.REGION, min_population)
+    except geonames.GeoNamesError as e:
+        typer.echo(f"GeoNames import failed: {e}", err=True)
+        raise typer.Exit(1) from None
+    path = save_places(config.data_dir(), places)
+    countries = Counter(p.country_code for p in places)
+    summary = ", ".join(f"{c} {n}" for c, n in sorted(countries.items(), key=lambda i: str(i[0])))
+    typer.echo(f"{len(places)} places ({summary}) -> {path}")
 
 
 @app.command()
@@ -62,11 +97,11 @@ def day(
     as_json: Annotated[bool, typer.Option("--json", help="Machine-readable output")] = False,
 ) -> None:
     """Rank places by sunshine for one day within a drive-time limit."""
-    config = OpenMeteoConfig()
-    tz = ZoneInfo(config.timezone)
+    forecast_config = OpenMeteoConfig()
+    tz = ZoneInfo(forecast_config.timezone)
     date = parse_day(day, dt.datetime.now(tz).date())
     max_minutes = parse_duration(max_drive)
-    places = seed_places()
+    places = _load_places()
     try:
         start = resolve_origin(places, origin)
     except LookupError as e:
@@ -74,7 +109,7 @@ def day(
 
     try:
         with httpx.Client() as http:
-            client = OpenMeteoClient(http, JsonCache(default_cache_dir()), config)
+            client = OpenMeteoClient(http, JsonCache(config.cache_dir()), forecast_config)
             rows = client.daily(places)
     except OpenMeteoError as e:
         typer.echo(f"Open-Meteo request failed: {e}", err=True)
