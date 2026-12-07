@@ -49,7 +49,6 @@ class OpenMeteoConfig:
     retry_delays_s: tuple[float, ...] = (5, 15, 60, 60)
     max_retry_after_s: float = 120
     timeout_s: float = 60
-    user_agent: str = "sunward/0.1"
 
 
 class _Daily(BaseModel):
@@ -189,7 +188,6 @@ class OpenMeteoClient:
                     url,
                     params=params,
                     timeout=self.config.timeout_s,
-                    headers={"User-Agent": self.config.user_agent},
                     follow_redirects=True,
                 )
             except httpx.TransportError as e:

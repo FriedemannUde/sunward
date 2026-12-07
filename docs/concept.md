@@ -89,8 +89,10 @@ Place        id, name, lat, lon, elevation_m, kind (town | peak | station),
 DailyWeather place_id, date, sunshine_h, daylight_h, tmax_c, tmin_c,
              precipitation_mm, precipitation_h, gust_max_kmh
 ForecastRun  model, reference_model, reference_run, fetched_at (decision 0005)
-Day          date, run, places[] (place, weather): days/{date}/places.json
-DayIndex     run, dates: days/index.json
+DayWeather   date, run, weather[]: days/{date}/weather.json
+DayIndex     run, dates, ingest (times, places, requests per source):
+             days/index.json
+Day          DayWeather joined with places.json, for ranking and clustering
 TravelTime   origin_id, place_id, minutes, source (estimate | routing)
 ClusterTree  date, nodes[] (id, children, centroid, count, sun_mean/min/max,
              tmax_min/max, wet, merge_distance)
@@ -145,20 +147,28 @@ The prototype ran this client-side on 104 places (O(n³), fine). Real data
 Weather is the same for all users; only the start location is personal.
 
 ```text
-                 every 3 h
+                 every 6 h (decision 0006)
 EventBridge ──► ingest (Lambda, Python) ──► Open-Meteo
                        │
                        ▼
-              S3: days/{date}/places.json, tree.json, overlay.png
-                       │  (CloudFront)
+       git branch `data` (decision 0007): places.json, days/index.json,
+       days/{date}/weather.json, tree.json, overlay.png
+                       │  publish (copy)
+                       ▼
+                  S3 + CloudFront
+                       │
                        ▼
  web (React + MapLibre) ◄──► API (Lambda, FastAPI): travel times, summary
 ```
 
 - **backend/** Python package `sunward` (uv, FastAPI, Pydantic, httpx, typer,
-  pytest, ruff, mypy strict). Modules: `places`, `sources/openmeteo`,
-  `daily` (summaries, notes), `clustering`, `overlay`, `travel`, `summary`,
-  `api`, `cli`.
+  pytest, ruff, mypy strict). Modules: `places`, `store` (data ledger),
+  `http` (audited client), `sources/openmeteo`, `sources/geonames`, `daily`
+  (summaries, notes), `clustering`, `overlay`, `travel`, `summary`, `api`,
+  `cli`.
+- Locally, `data/` is the worktree of the `data` branch; `cache/` (downloads,
+  raw responses) and `logs/` (`audit.jsonl`: every outgoing request) are
+  gitignored.
 - **web/** Vite + React + TypeScript + MapLibre GL JS. Types generated from the
   OpenAPI schema.
 - **mobile/** later: Expo + `maplibre-react-native`, sharing types.
@@ -167,8 +177,9 @@ EventBridge ──► ingest (Lambda, Python) ──► Open-Meteo
 ### CLI (agent and human interface)
 
 ```text
-sunward places import       # GeoNames → local store
-sunward ingest              # fetch forecasts, build days, trees, overlays
+sunward data init           # check out the `data` branch at data/
+sunward places import       # GeoNames → places.json, commit
+sunward ingest              # fetch forecasts, build days, trees, overlays, commit
 sunward day sa --from München --max-drive 2h [--json]
 sunward serve               # local API
 ```
@@ -184,8 +195,8 @@ GET /v1/travel-times?origin=lat,lon    minutes per place
 GET /v1/days/{date}/summary?origin=... summary text
 ```
 
-Day data is static per model run: serve it as files (S3 + CloudFront); keep the
-API for origin-dependent data.
+Day data is static per ingest: serve the `data` branch files from S3 +
+CloudFront; keep the API for origin-dependent data.
 
 ## 9. Learnings from the prototype
 

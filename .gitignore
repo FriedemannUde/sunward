@@ -22,6 +22,7 @@ crash.log
 # Local data and caches
 /data/
 /cache/
+/logs/
 /out/
 /tiles/
 

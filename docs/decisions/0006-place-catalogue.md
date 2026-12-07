@@ -19,8 +19,8 @@ a new model run, so the number of users does not change the cost.
   places (`PPLX`) and historical or abandoned places.
 - Default minimum population **500** (≈2,400 places with the curated peaks).
 - `sunward ingest` is the only path that calls Open-Meteo. It fetches all
-  places at once and writes `days/index.json` and `days/{date}/places.json`,
-  the files later served from S3. Queries and clients read only these files,
+  places at once and writes `days/index.json` and `days/{date}/weather.json`
+  to the data ledger (decision 0007), the files later served from S3. Queries and clients read only these files,
   so clustering can work on the full set and nothing loads per viewport.
 - Ingest **four times a day** (every 6 h): ~9,600 location-calls, ~5 min each
   at the client's throttle. Every 3 h (each ICON-D2 run) would exceed the

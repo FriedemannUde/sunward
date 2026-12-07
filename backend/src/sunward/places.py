@@ -1,47 +1,18 @@
-"""Place catalogue: imported GeoNames towns plus bundled curated peaks."""
+"""Place lookup and the bundled curated peaks; the catalogue itself lives in the store."""
 
 import re
 from importlib.resources import files
-from pathlib import Path
 
-from pydantic import TypeAdapter, ValidationError
+from pydantic import TypeAdapter
 
 from sunward.models import Origin, Place
 
 _PLACES = TypeAdapter(list[Place])
 _COORDINATES = re.compile(r"^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$")
-PLACES_FILE = "places.json"
-
-
-class PlacesNotImportedError(RuntimeError):
-    pass
 
 
 def curated_peaks() -> list[Place]:
     return _PLACES.validate_json(files("sunward").joinpath("data/peaks.json").read_bytes())
-
-
-def save_places(data_dir: Path, places: list[Place]) -> Path:
-    path = data_dir / PLACES_FILE
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(".tmp")
-    tmp.write_bytes(_PLACES.dump_json(places, indent=1))
-    tmp.replace(path)
-    return path
-
-
-def load_places(data_dir: Path) -> tuple[Place, ...]:
-    path = data_dir / PLACES_FILE
-    try:
-        imported = _PLACES.validate_json(path.read_bytes())
-    except FileNotFoundError:
-        raise PlacesNotImportedError("no places imported; run `sunward places import`") from None
-    except ValidationError as e:
-        raise PlacesNotImportedError(f"{path} is invalid; run `sunward places import`") from e
-    places = (*imported, *curated_peaks())
-    if len({p.id for p in places}) != len(places):
-        raise ValueError("place catalogue contains duplicate ids")
-    return places
 
 
 def find_place(places: tuple[Place, ...], query: str) -> Place | None:

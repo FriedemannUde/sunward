@@ -33,6 +33,9 @@ Read [the concept](docs/concept.md) and the relevant
   secrets (cloud).
 - Respect provider terms and rate limits: batch, cache and back off. Do not
   scrape websites.
+- Make every external request through `sunward.http.client`, so it lands in
+  the audit log ([decision 0007](docs/decisions/0007-git-data-ledger.md)).
+  Fetch data through the CLI, not ad-hoc `curl` or scripts.
 - No MCP servers for local work; agents use the project CLI
   ([decision 0003](docs/decisions/0003-cli-not-mcp.md)).
 - Infrastructure changes go through Terraform. No manual changes in the AWS

@@ -19,15 +19,19 @@ Open-Meteo client and CLI. See the [architecture decisions](docs/decisions/).
 ```sh
 cd backend
 uv sync
-uv run sunward places import                          # GeoNames → local catalogue
-uv run sunward ingest                                 # Open-Meteo → day files (~5 min)
+uv run sunward data init                              # `data` branch → ../data
+uv run sunward places import                          # GeoNames → places.json, commit
+uv run sunward ingest                                 # Open-Meteo → day files, commit (~5 min)
 uv run sunward day sa --from München --max-drive 2h   # add --json for agents
 uv run pytest && uv run ruff check . && uv run mypy src tests
 ```
 
-Downloads and forecast responses are cached in `~/.cache/sunward`
-(`SUNWARD_CACHE_DIR`); the place catalogue and day files live in
-`~/.local/share/sunward` (`SUNWARD_DATA_DIR`).
+| Path | Content |
+| --- | --- |
+| `data/` | Worktree of the `data` branch: the versioned data ([decision 0007](docs/decisions/0007-git-data-ledger.md)) |
+| `cache/` | Downloads and raw API responses (gitignored) |
+| `logs/audit.jsonl` | Every outgoing HTTP request (gitignored) |
+| `logs/claude-commands.jsonl` | Every shell command Claude Code runs (gitignored) |
 
 ![Prototype map with clustered daily sunshine values](docs/assets/prototype-map.png)
 

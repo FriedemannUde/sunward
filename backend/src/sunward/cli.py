@@ -7,21 +7,31 @@ from collections import Counter
 from typing import Annotated
 from zoneinfo import ZoneInfo
 
-import httpx
 import typer
 
-from sunward import config, strings
+from sunward import config, http, strings
 from sunward.cache import JsonCache
-from sunward.models import DayRanking, Place
-from sunward.places import PlacesNotImportedError, load_places, resolve_origin, save_places
+from sunward.models import DayRanking, IngestSummary, Place
+from sunward.places import curated_peaks, resolve_origin
 from sunward.ranking import rank_day
 from sunward.sources import geonames
 from sunward.sources.openmeteo import OpenMeteoClient, OpenMeteoConfig, OpenMeteoError
-from sunward.store import NoForecastError, read_day, read_index, write_days
+from sunward.store import (
+    StoreError,
+    commit,
+    init_ledger,
+    read_day,
+    read_index,
+    read_places,
+    write_days,
+    write_places,
+)
 
 app = typer.Typer(no_args_is_help=True, help="Find sunny places within reach.")
 places_app = typer.Typer(no_args_is_help=True, help="Manage the place catalogue.")
+data_app = typer.Typer(no_args_is_help=True, help="Manage the git data ledger.")
 app.add_typer(places_app, name="places")
+app.add_typer(data_app, name="data")
 
 _DAY_ALIASES = {"heute": 0, "today": 0, "morgen": 1, "tomorrow": 1}
 _WEEKDAYS = ("mo", "di", "mi", "do", "fr", "sa", "so")
@@ -53,21 +63,27 @@ def parse_duration(value: str) -> int:
     raise typer.BadParameter("use for example 2h, 90m, 1h30m or 1:30")
 
 
+def _fail(message: str) -> typer.Exit:
+    typer.echo(message, err=True)
+    return typer.Exit(1)
+
+
 @app.callback()
 def main(
     quiet: Annotated[bool, typer.Option("--quiet", "-q", help="Warnings only")] = False,
 ) -> None:
-    """Progress goes to stderr, results to stdout."""
+    """Progress goes to stderr, results to stdout. Requests are logged to logs/audit.jsonl."""
     logging.basicConfig(level=logging.WARNING, format="%(message)s")
     logging.getLogger("sunward").setLevel(logging.WARNING if quiet else logging.INFO)
 
 
-def _load_places() -> tuple[Place, ...]:
+@data_app.command("init")
+def init_data() -> None:
+    """Check out (or create) the `data` branch as a worktree at data/."""
     try:
-        return load_places(config.data_dir())
-    except PlacesNotImportedError as e:
-        typer.echo(str(e), err=True)
-        raise typer.Exit(1) from None
+        typer.echo(init_ledger(config.repo_root(), config.data_dir()))
+    except (StoreError, config.ConfigError) as e:
+        raise _fail(str(e)) from None
 
 
 @places_app.command("import")
@@ -76,33 +92,53 @@ def import_places(
         int, typer.Option(min=0, help="Minimum population of a town")
     ] = config.MIN_POPULATION,
 ) -> None:
-    """Import towns in the region from GeoNames into the local store."""
+    """Import towns in the region from GeoNames, add curated peaks, commit to the ledger."""
     try:
-        with httpx.Client(headers={"User-Agent": OpenMeteoConfig.user_agent}) as http:
-            places = geonames.import_places(http, config.cache_dir(), config.REGION, min_population)
+        with http.client("geonames", config.audit_log()) as client:
+            towns = geonames.import_places(
+                client, config.cache_dir(), config.REGION, min_population
+            )
     except geonames.GeoNamesError as e:
-        typer.echo(f"GeoNames import failed: {e}", err=True)
-        raise typer.Exit(1) from None
-    path = save_places(config.data_dir(), places)
+        raise _fail(f"GeoNames import failed: {e}") from None
+    places = [*towns, *curated_peaks()]
+    data_dir = config.data_dir()
+    path = write_places(data_dir, places)
     countries = Counter(p.country_code for p in places)
     summary = ", ".join(f"{c} {n}" for c, n in sorted(countries.items(), key=lambda i: str(i[0])))
-    typer.echo(f"{len(places)} places ({summary}) -> {path}")
+    committed = commit(data_dir, f"Import places: {len(places)} ({summary})")
+    typer.echo(f"{len(places)} places ({summary}) -> {path}{' (committed)' if committed else ''}")
 
 
 @app.command()
 def ingest() -> None:
-    """Fetch the forecast for all places and write the day files (see decision 0006)."""
-    places = _load_places()
+    """Fetch the forecast for all places, write the day files, commit to the ledger."""
+    data_dir = config.data_dir()
+    places = _places()
+    started_at = dt.datetime.now(dt.UTC)
+    requests: Counter[str] = Counter()
     try:
-        with httpx.Client() as http:
-            client = OpenMeteoClient(http, JsonCache(config.cache_dir()), OpenMeteoConfig())
-            forecast = client.daily(places)
+        with http.client("open-meteo", config.audit_log(), requests) as client:
+            om = OpenMeteoClient(client, JsonCache(config.cache_dir()), OpenMeteoConfig())
+            forecast = om.daily(places)
     except OpenMeteoError as e:
-        typer.echo(f"Open-Meteo request failed: {e}", err=True)
-        raise typer.Exit(1) from None
-    index = write_days(config.data_dir(), places, forecast)
+        raise _fail(f"Open-Meteo request failed: {e}") from None
+    summary = IngestSummary(
+        started_at=started_at,
+        finished_at=dt.datetime.now(dt.UTC),
+        places=len(places),
+        requests=dict(requests),
+    )
+    index = write_days(data_dir, forecast, summary)
     span = f"{index.dates[0]}..{index.dates[-1]}" if index.dates else "no dates"
-    typer.echo(f"{len(forecast.weather)} daily values for {len(places)} places, {span}")
+    run = forecast.run.reference_run.strftime("%Y-%m-%d %H UTC")
+    committed = commit(
+        data_dir,
+        f"Ingest {span}: reference run {run}, {len(places)} places, requests {summary.requests}",
+    )
+    typer.echo(
+        f"{len(forecast.weather)} daily values for {len(places)} places, {span}, "
+        f"requests {summary.requests}{' (committed)' if committed else ''}"
+    )
 
 
 @app.command()
@@ -118,7 +154,7 @@ def day(
     date = parse_day(day, dt.datetime.now(tz).date())
     max_minutes = parse_duration(max_drive)
     try:
-        start = resolve_origin(_load_places(), origin)
+        start = resolve_origin(_places(), origin)
     except LookupError as e:
         raise typer.BadParameter(str(e), param_hint="--from") from None
 
@@ -128,9 +164,8 @@ def day(
             span = f"{index.dates[0]}..{index.dates[-1]}" if index.dates else "none"
             raise typer.BadParameter(f"{date} is outside the forecast ({span})", param_hint="DAY")
         stored = read_day(config.data_dir(), date)
-    except NoForecastError as e:
-        typer.echo(str(e), err=True)
-        raise typer.Exit(1) from None
+    except StoreError as e:
+        raise _fail(str(e)) from None
 
     ranking = rank_day(stored, start, max_minutes)
     ranking = ranking.model_copy(update={"places": ranking.places[:limit]})
@@ -138,6 +173,13 @@ def day(
         typer.echo(ranking.model_dump_json(indent=2))
     else:
         typer.echo(render(ranking, tz))
+
+
+def _places() -> tuple[Place, ...]:
+    try:
+        return read_places(config.data_dir())
+    except (StoreError, config.ConfigError) as e:
+        raise _fail(str(e)) from None
 
 
 def render(ranking: DayRanking, tz: dt.tzinfo) -> str:

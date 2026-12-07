@@ -1,39 +1,30 @@
-from pathlib import Path
-
 import pytest
 from conftest import make_day, make_place, make_weather
 
 from sunward import travel
 from sunward.models import Origin, Place
-from sunward.places import PlacesNotImportedError, load_places, resolve_origin, save_places
+from sunward.places import curated_peaks, resolve_origin
 from sunward.ranking import rank_day
 
 MUNICH = Origin(id="muenchen", name="München", lat=48.137, lon=11.575)
 
 
-def catalogue(tmp_path: Path) -> tuple[Place, ...]:
+def catalogue() -> tuple[Place, ...]:
     munich_district = make_place("gn-1", 48.1, 11.5).model_copy(
         update={"name": "München", "population": 900}
     )
     munich = make_place("gn-2", 48.137, 11.575).model_copy(
         update={"name": "München", "population": 1_500_000}
     )
-    save_places(tmp_path, [munich_district, munich])
-    return load_places(tmp_path)
+    return (munich_district, munich, *curated_peaks())
 
 
-def test_catalogue_includes_curated_peaks(tmp_path: Path) -> None:
-    places = catalogue(tmp_path)
-    assert any(p.name == "Zugspitze" and p.kind == "peak" for p in places)
+def test_curated_peaks_load() -> None:
+    assert any(p.name == "Zugspitze" and p.kind == "peak" for p in curated_peaks())
 
 
-def test_name_lookup_prefers_most_populous(tmp_path: Path) -> None:
-    assert resolve_origin(catalogue(tmp_path), "münchen").id == "gn-2"
-
-
-def test_missing_catalogue_explains_import(tmp_path: Path) -> None:
-    with pytest.raises(PlacesNotImportedError, match="places import"):
-        load_places(tmp_path)
+def test_name_lookup_prefers_most_populous() -> None:
+    assert resolve_origin(catalogue(), "münchen").id == "gn-2"
 
 
 def test_origin_from_coordinates() -> None:
@@ -41,9 +32,9 @@ def test_origin_from_coordinates() -> None:
     assert (origin.lat, origin.lon) == (47.5, 11.1)
 
 
-def test_unknown_origin(tmp_path: Path) -> None:
+def test_unknown_origin() -> None:
     with pytest.raises(LookupError):
-        resolve_origin(catalogue(tmp_path), "Atlantis")
+        resolve_origin(catalogue(), "Atlantis")
 
 
 def test_estimate_munich_garmisch() -> None:

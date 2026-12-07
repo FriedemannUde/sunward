@@ -22,11 +22,33 @@ REGION = Region(west=8.9, south=46.75, east=13.9, north=48.85)
 MIN_POPULATION = 500
 
 
-def cache_dir() -> Path:
-    """Re-creatable downloads and responses."""
-    return Path(os.environ.get("SUNWARD_CACHE_DIR") or Path.home() / ".cache" / "sunward")
+class ConfigError(RuntimeError):
+    pass
+
+
+def repo_root(start: Path | None = None) -> Path:
+    """The main checkout: the nearest ancestor with a `.git` directory (worktrees have a file)."""
+    here = (start or Path.cwd()).resolve()
+    for directory in (here, *here.parents):
+        if (directory / ".git").is_dir():
+            return directory
+    raise ConfigError("not inside the sunward repository; set SUNWARD_DATA_DIR and friends")
+
+
+def _directory(variable: str, name: str) -> Path:
+    return Path(os.environ.get(variable) or repo_root() / name)
 
 
 def data_dir() -> Path:
-    """Local store of imported data."""
-    return Path(os.environ.get("SUNWARD_DATA_DIR") or Path.home() / ".local" / "share" / "sunward")
+    """Worktree of the `data` branch: the versioned data ledger (decision 0007)."""
+    return _directory("SUNWARD_DATA_DIR", "data")
+
+
+def cache_dir() -> Path:
+    """Re-creatable downloads and raw responses; gitignored."""
+    return _directory("SUNWARD_CACHE_DIR", "cache")
+
+
+def audit_log() -> Path:
+    """Every outgoing HTTP request, one JSON line each; gitignored."""
+    return Path(os.environ.get("SUNWARD_AUDIT_LOG") or repo_root() / "logs" / "audit.jsonl")

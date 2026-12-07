@@ -85,24 +85,40 @@ class Forecast(Frozen):
     weather: list[DailyWeather]
 
 
+class DayWeather(Frozen):
+    """`days/{date}/weather.json`: daily values of all places for one date."""
+
+    date: dt.date
+    run: ForecastRun
+    weather: list[DailyWeather]
+
+
+class IngestSummary(Frozen):
+    started_at: dt.datetime
+    finished_at: dt.datetime
+    places: int
+    requests: dict[str, int]  # per source, including cache-missing retries
+
+
+class DayIndex(Frozen):
+    """`days/index.json`: the dates of the current forecast and how it was made."""
+
+    run: ForecastRun
+    dates: list[dt.date]
+    ingest: IngestSummary
+
+
 class PlaceDay(Frozen):
     place: Place
     weather: DailyWeather
 
 
 class Day(Frozen):
-    """All places with data for one date: the unit served as `days/{date}/places.json`."""
+    """One date joined with the place catalogue, as ranking and clustering use it."""
 
     date: dt.date
     run: ForecastRun
     places: list[PlaceDay]
-
-
-class DayIndex(Frozen):
-    """`days/index.json`: the dates of the current forecast."""
-
-    run: ForecastRun
-    dates: list[dt.date]
 
 
 class TravelTime(Frozen):
