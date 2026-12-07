@@ -100,21 +100,37 @@ Gap: transparent **total-cost score**, **weather as score and filter**, and
 
 | Source | Use | Caveat |
 | --- | --- | --- |
-| Skyscanner API | — | Partner-only |
+| Skyscanner API | — | Partner program only; apply if the project grows |
 | Kiwi Tequila | — | Rarely accepts new users |
 | Amadeus Self-Service | Search and pricing | Future uncertain; check status |
 | Travelpayouts / Aviasales | Cached prices for pre-filtering | Not live; free |
 | Duffel | Live offers and booking | Only airlines that support NDC |
-| SerpAPI (Google Flights) | Live-ish prices | Paid; legal grey area |
+
+### No scraping
+
+Only official APIs. No calls to the private APIs behind flight search websites
+(Skyscanner, Google Flights, airline sites), no third-party scraping services
+(for example SerpAPI), no bot-protection workarounds.
+
+Reasons: the terms of these sites forbid automated access; their price data
+is their product, licensed to partners; they actively block bots, so a
+scraper is unreliable by design; EU database rights add legal risk; and the
+repository is public. See [AGENTS.md](../AGENTS.md).
 
 ### Search strategy
 
 The search space explodes: 5 airports × 7 outbound days × 7 return days × 200
-destinations ≈ 50,000 searches. Two stages:
+destinations ≈ 50,000 searches. Stages:
 
 1. **Pre-filter** with cached prices (Travelpayouts) and weather scores.
-2. **Verify live** only the top 20–50 candidates (Duffel or similar), then
-   apply itinerary filters and the cost model.
+2. **Hand off via deep links** (first version): for the top candidates,
+   generate prefilled search URLs on Skyscanner or Google Flights (departure
+   airport, destination, dates). The user opens the link and sees the real
+   price as in any normal search. Sunward does the combinatorial search and
+   weather scoring; only the final price check is a click.
+3. **Verify live** (later): replace the deep-link step with live offers for
+   the top 20–50 candidates (Duffel or similar), then apply itinerary filters
+   and the cost model automatically.
 
 ### Weather
 

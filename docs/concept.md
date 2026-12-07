@@ -194,17 +194,12 @@ API for origin-dependent data.
 - A 0.2° grid is enough for the colored field; markers need real places.
 - CARTO basemaps now require an API key.
 
-## 10. Flights (later, kept for context)
+## 10. Flights (later)
 
-Search all combinations of nearby departure airports (reachable by car within
-a few hours, including drive cost), ±n days for outbound and return, and open
-destinations. Score: ticket + ground cost + (extra travel hours × user's hourly
-value) + transfer penalty; filter impractical connections (many stops, airport
-changes). Destination weather scored against preferences, for example ideal
-24 °C, minimum 16 °C, maximum 32 °C, no rain, no strong wind, little cloud;
-forecast within ~10 days, climatology beyond. Flight data access is the hard
-part (Skyscanner partner-only; candidates: Travelpayouts cached prices for
-pre-filtering, Duffel for live offers).
+Flexible flight search scored by total cost and destination weather. Problem,
+preferences, cost model, market, data sources and search strategy (official
+APIs and deep links only, no scraping) are in
+[flight-search.md](flight-search.md).
 
 ## 11. Milestones (4 weeks from 2026-12-08)
 
