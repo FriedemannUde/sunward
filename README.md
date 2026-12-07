@@ -1,0 +1,40 @@
+# Sunward
+
+**Sunward: to the sun 🚀**
+
+Find where the sun shines on a given day, within reach. Sunward shows daily
+weather — sunshine hours, maximum temperature, precipitation, wind — as values
+on a map, clustered by location *and* similarity, so you can scan a region and
+decide where to go.
+
+First use case: weekend trips by car (for example from Munich into the Alps).
+Later: flexible flight search scored by price, travel time and destination
+weather.
+
+## Status
+
+Concept stage. See [the concept](docs/concept.md) and the
+[architecture decisions](docs/decisions/).
+
+![Prototype map with clustered daily sunshine values](docs/assets/prototype-map.png)
+
+## Repository layout
+
+| Path | Content |
+| --- | --- |
+| `backend/` | Python core: data ingestion, daily summaries, clustering, API, CLI (planned) |
+| `web/` | TypeScript web app with MapLibre (planned) |
+| `mobile/` | Expo app (later) |
+| `infra/` | Terraform for AWS (planned) |
+| `docs/` | Concept, decisions, learning notes |
+| `prototype/` | Throwaway scripts from the first prototype; reference only |
+
+## Data and attribution
+
+Weather data: [Open-Meteo](https://open-meteo.com/) (CC BY 4.0).
+Place data: [GeoNames](https://www.geonames.org/) (CC BY 4.0, planned).
+Map data: © OpenStreetMap contributors.
+
+## License
+
+[MIT](LICENSE)
