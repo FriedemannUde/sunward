@@ -1,4 +1,4 @@
-"""German user-facing text, kept in one place for later i18n (decision 0004)."""
+"""German user-facing text, kept in one place for later i18n."""
 
 import datetime as dt
 

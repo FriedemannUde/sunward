@@ -1,0 +1,205 @@
+# Sunward architecture
+
+How Sunward is built and why. Product scope, UX and domain model are in the
+[concept](concept.md).
+
+## Overview
+
+Weather is the same for all users; only the start location is personal. So
+the expensive part, fetching forecasts, runs on a schedule independent of
+users, and everything a client reads per day is a static file.
+
+```text
+                 every 6 h
+EventBridge ──► ingest (Lambda, Python) ──► Open-Meteo
+                       │
+                       ▼
+       git branch `data`: places.json, days/index.json,
+       days/{date}/weather.json, tree.json, overlay.png
+                       │  publish (copy)
+                       ▼
+                  S3 + CloudFront
+                       │
+                       ▼
+ web (React + MapLibre) ◄──► API (Lambda, FastAPI): travel times, summary
+```
+
+## Stack
+
+- **backend/**: Python 3.13 package `sunward` with uv, FastAPI, Pydantic,
+  httpx, typer, pytest, ruff and mypy (strict). Modules: `places`, `store`
+  (data ledger), `http` (audited client), `sources/openmeteo`,
+  `sources/geonames`, `daily` (summaries, notes), `clustering`, `overlay`,
+  `travel`, `summary`, `api`, `cli`.
+- **web/**: Vite, React, TypeScript and MapLibre GL JS.
+- **mobile/**: Expo / React Native with `maplibre-react-native`.
+- **infra/**: Terraform.
+
+All domain logic (ingestion, daily summaries, clustering, overlays, LLM calls)
+lives in the Python core, so there is one implementation to test. Clients only
+render. TypeScript gives the best interactive map on the web and shares code
+with the mobile app through React Native. The Pydantic models are the API
+contract; TypeScript types are generated from FastAPI's OpenAPI schema, which
+keeps the two toolchains (uv, npm) in sync.
+
+Alternatives that do not fit: Python UI frameworks (Streamlit, NiceGUI) have
+weak map UX and no path to a native app; Swift has no web or Android; Flutter
+covers web and mobile but adds Dart as a third language.
+
+## Cloud
+
+- **AWS**, region `eu-central-1` (Frankfurt).
+- Serverless only: Lambda (API and ingest), EventBridge Scheduler, S3,
+  CloudFront, SSM Parameter Store, CloudWatch. No VPC, EC2, ECS or EKS.
+- All infrastructure in **Terraform** under `infra/`, state in S3.
+- Deploys from GitHub Actions via **OIDC**; no long-lived access keys.
+- Human access via IAM Identity Center; the root user only for account
+  bootstrap ([setup](learning/aws-account-setup.md)).
+- A budget alarm guards cost.
+- LLM access through the Claude API and Amazon Bedrock, behind one interface.
+
+The app must be reachable from a phone, run a scheduled pipeline and cost
+close to nothing for a single user. Serverless meets all three without
+networking or servers to operate. Terraform rather than AWS CDK, because it
+works the same across AWS, GCP and Azure.
+
+Lambda brings cold starts and package size limits. Serving day data as static
+files from S3 and CloudFront keeps the API Lambda small.
+
+## Data
+
+### Place catalogue
+
+Markers need real places. `sunward places import` downloads GeoNames
+`cities500` and the alternate-names files of the countries it contains, keeps
+the downloads 30 days in `cache/`, and writes `places.json` to the
+[data ledger](#data-ledger).
+
+- Keep populated places (`PPL`, `PPLA`–`PPLA5`, `PPLC`, …); drop sections of
+  places (`PPLX`) and historical or abandoned places.
+- Minimum population **500**: about 2,400 places in the region, including the
+  curated peaks. This is the density the [ingest budget](#ingest) allows.
+- Names are German: the preferred `de` alternate name, else the main name if
+  it is German, else the shortest `de` name. South Tyrol rarely marks a
+  preferred German name, so the fallback matters there.
+- Peaks are a short curated list bundled with the package.
+- Equal names exist (for example several "Westendorf"). Name lookup picks the
+  most populous; the UI needs a qualifier.
+
+Every place is fetched individually, so each keeps its own elevation
+adjustment, which matters in valleys and on slopes. A coarser grid with places
+assigned to cells would save requests but lose exactly that.
+
+### Ingest
+
+`sunward ingest` is the only path that calls Open-Meteo. It fetches all places
+at once and writes `days/index.json` and `days/{date}/weather.json`. Queries
+and clients read only these files, so clustering works on the full set and
+nothing is loaded per viewport.
+
+The Open-Meteo free tier allows about 600 location-calls per minute, 5,000 per
+hour and 10,000 per day. Cost depends on places and ingest frequency, not on
+users. The schedule is **every 6 hours**: about 9,600 location-calls a day,
+about 5 minutes per ingest at the client's throttle. Ingesting on every
+ICON-D2 run (every 3 h) would exceed the daily budget; the whole Alps (about
+13,600 places) would need a paid plan.
+
+### Forecast provenance
+
+Every forecast shows its source model and run time. Open-Meteo's `best_match`
+blends several models (in the region DWD ICON-D2, ICON-EU, ICON global and
+others by lead time), so a forecast has no single run time, and the forecast
+response does not report one.
+
+- Request `best_match` by default; the model is configuration.
+- Read the latest run of a **reference model** (`dwd_icon_d2`, updated every
+  3 h) from Open-Meteo's metadata endpoint
+  (`/data/{model}/static/meta.json`, `last_run_initialisation_time`).
+- Every forecast and day file carries one `ForecastRun`: requested model,
+  reference model, reference run and fetch time (earliest batch). The UI
+  labels it "reference run", not as the run of the displayed values.
+- Model comparison ([concept §7](concept.md#7-data-sources)) adds the model to
+  `ForecastRun` per source.
+
+A fixed model such as `icon_d2` would have one exact run time but only two
+days of forecast. The reference run costs one small extra request per fetch.
+
+### Cache
+
+Raw responses and downloads live in the gitignored `cache/`; everything there
+can be recreated. Forecast batches are keyed by request parameters and
+reference run: a new regional run invalidates them, and repeated queries
+within a run cost nothing. A time-based TTL would either serve stale data
+after a new run or refetch unchanged data.
+
+### Data ledger
+
+The **`data` branch** of this repository is the source of truth and audit
+trail for served data, with its own history separate from `main`.
+
+- Locally it is a git worktree at `data/` (`sunward data init`).
+  `sunward places import` and `sunward ingest` write there and commit
+  directly; data changes need no review.
+- Files are JSON with one list element per line, sorted by id, so `git diff`
+  shows exactly which places changed. `days/index.json` records each ingest:
+  start and end time, place count and requests per source.
+- **S3 and CloudFront deliver** a copy of the branch and hold nothing that is
+  not in git. The scheduled ingest commits and pushes to `data`, then
+  publishes. It needs write access to this repository (a deploy key or
+  fine-grained token in SSM).
+
+The data is small (one catalogue, seven day files of a few hundred KB),
+public, CC BY licensed and changes at most four times a day. Git gives it
+history, diffs and an audit trail at no cost. A separate branch keeps data
+commits out of the code history and can be squashed on its own or moved to a
+separate repository unchanged. S3 alone would have no visible history.
+
+### Audit log
+
+Every outgoing request goes through `sunward.http.client` and is logged to the
+gitignored `logs/audit.jsonl`: source, method, URL with credentials masked,
+status, bytes and duration. Claude Code logs each shell command it runs to
+`logs/claude-commands.jsonl` via a project hook.
+
+## Interfaces
+
+### CLI
+
+The `sunward` CLI exposes every capability, with human-readable output and
+`--json`. It is the interface for humans and local agents alike.
+
+```text
+sunward data init           # check out the `data` branch at data/
+sunward places import       # GeoNames → places.json, commit
+sunward ingest              # fetch forecasts, build days, trees, overlays, commit
+sunward day sa --from München --max-drive 2h [--json]
+sunward serve               # local API
+```
+
+Local agents already have a terminal, so there is no MCP server: it would be a
+second interface to maintain and cost tool-definition tokens in every session
+without adding capability. For cloud-hosted agents without a shell, a narrow
+MCP server over the same core functions is the right boundary.
+
+### API
+
+```text
+GET /v1/days                           dates, model run
+GET /v1/days/{date}/places?bbox=...    daily values
+GET /v1/days/{date}/tree               cluster merge tree
+GET /v1/days/{date}/overlay.png        sunshine field
+GET /v1/travel-times?origin=lat,lon    minutes per place
+GET /v1/days/{date}/summary?origin=... summary text
+```
+
+Day data is static per ingest and served from S3 and CloudFront; the API
+covers what depends on the start location.
+
+## Repository and language
+
+- The repository is public: a portfolio project first and a personal tool
+  second. Hence no secrets in Git, ever ([AGENTS.md](../AGENTS.md)).
+- Code, documentation and commit messages are in English. The UI is German;
+  all UI strings live in `sunward.strings` so i18n can be added.
+- Free data tiers (Open-Meteo, MapTiler, openrouteservice) are used under their
+  non-commercial terms. Commercial use would need paid plans.

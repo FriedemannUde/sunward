@@ -1,7 +1,8 @@
 # Sunward concept
 
-Status: draft, 2026-12-07. This document carries everything decided so far; a
-new contributor (human or agent) should not need any other context.
+What Sunward is for and what it does. Together with the
+[architecture](architecture.md), a new contributor (human or agent) needs no
+other context.
 
 ## 1. Why
 
@@ -58,15 +59,14 @@ region can be scanned at a glance, plus ranking by sun per travel time.
 
 ## 4. UX
 
-The prototype (screenshot in `docs/assets/prototype-map.png`) is the visual
-baseline: dark UI, single amber accent, Inter + Space Grotesk.
+The visual baseline is the map in `docs/assets/prototype-map.png`: dark UI,
+single amber accent, Inter + Space Grotesk.
 
 - **Single place marker:** colored disc with sunshine hours ("8"), label with
   name and "max° · note".
 - **Cluster marker:** disc with mean sunshine hours and a count badge only.
   Details (number of places, sunshine range, temperature range) appear **on
-  hover** (tap on mobile). Prototype feedback: always-visible cluster labels
-  are too cluttered.
+  hover** (tap on mobile); always-visible cluster labels clutter the map.
 - **Zoom:** trackpad pinch, mouse wheel, double click, +/− buttons; clicking a
   cluster zooms into it. Use the map library's native gestures.
 - **Color scale:** five steps by *share of possible sunshine*
@@ -88,7 +88,7 @@ Place        id, name, lat, lon, elevation_m, kind (town | peak | station),
              population, country_code, source_id
 DailyWeather place_id, date, sunshine_h, daylight_h, tmax_c, tmin_c,
              precipitation_mm, precipitation_h, gust_max_kmh
-ForecastRun  model, reference_model, reference_run, fetched_at (decision 0005)
+ForecastRun  model, reference_model, reference_run, fetched_at
 DayWeather   date, run, weather[]: days/{date}/weather.json
 DayIndex     run, dates, ingest (times, places, requests per source):
              days/index.json
@@ -126,8 +126,8 @@ Thresholds are configuration, covered by unit tests with synthetic data (for
 example two groups of places 10 km apart with 7 h vs 1 h of sun must never
 merge).
 
-The prototype ran this client-side on 104 places (O(n³), fine). Real data
-(thousands of GeoNames places) requires the server-side tree.
+The tree is built on the server: naive agglomeration is O(n³), fine for a
+hundred places, too slow in a client for thousands.
 
 ## 7. Data sources
 
@@ -135,82 +135,30 @@ The prototype ran this client-side on 104 places (O(n³), fine). Real data
 | --- | --- | --- |
 | Forecast | Open-Meteo `/v1/forecast`, daily | Free for non-commercial use; commercial needs a paid plan. Multi-location requests; limit ~600 location-calls/min |
 | Models | Open-Meteo best match (DWD ICON-D2/ICON-EU in the region) | Later: compare models (ICON-D2, MeteoSwiss ICON-CH, ECMWF) |
-| Places | GeoNames `cities500` + curated peaks, filtered by region ([decision 0006](decisions/0006-place-catalogue.md)) | CC BY 4.0 |
+| Places | GeoNames `cities500` + curated peaks, filtered by region ([catalogue](architecture.md#place-catalogue)) | CC BY 4.0 |
 | Base map | OpenFreeMap vector tiles | No key |
-| Satellite, terrain | MapTiler (free key) | Esri tiles were used in the prototype only |
-| Travel time | openrouteservice matrix + isochrones (free key) | Until then: estimate `distance × 1.35 / 85 km/h + 12 min` |
+| Satellite, terrain | MapTiler (free key) | |
+| Travel time | openrouteservice matrix + isochrones (free key) | Without routing: estimate `distance × 1.35 / 85 km/h + 12 min`, marked as estimate |
 | Observations (evaluation) | DWD open data, station sunshine duration | To measure forecast quality, see §11 |
 | Summary text | Claude API and Amazon Bedrock (small, fast model) | Strict schema; only supplied values |
 
 ## 8. Architecture
 
-Weather is the same for all users; only the start location is personal.
+See [architecture.md](architecture.md): stack, cloud, data pipeline, CLI and
+API.
 
-```text
-                 every 6 h (decision 0006)
-EventBridge ──► ingest (Lambda, Python) ──► Open-Meteo
-                       │
-                       ▼
-       git branch `data` (decision 0007): places.json, days/index.json,
-       days/{date}/weather.json, tree.json, overlay.png
-                       │  publish (copy)
-                       ▼
-                  S3 + CloudFront
-                       │
-                       ▼
- web (React + MapLibre) ◄──► API (Lambda, FastAPI): travel times, summary
-```
+## 9. Data pitfalls
 
-- **backend/** Python package `sunward` (uv, FastAPI, Pydantic, httpx, typer,
-  pytest, ruff, mypy strict). Modules: `places`, `store` (data ledger),
-  `http` (audited client), `sources/openmeteo`, `sources/geonames`, `daily`
-  (summaries, notes), `clustering`, `overlay`, `travel`, `summary`, `api`,
-  `cli`.
-- Locally, `data/` is the worktree of the `data` branch; `cache/` (downloads,
-  raw responses) and `logs/` (`audit.jsonl`: every outgoing request) are
-  gitignored.
-- **web/** Vite + React + TypeScript + MapLibre GL JS. Types generated from the
-  OpenAPI schema.
-- **mobile/** later: Expo + `maplibre-react-native`, sharing types.
-- **infra/** Terraform.
-
-### CLI (agent and human interface)
-
-```text
-sunward data init           # check out the `data` branch at data/
-sunward places import       # GeoNames → places.json, commit
-sunward ingest              # fetch forecasts, build days, trees, overlays, commit
-sunward day sa --from München --max-drive 2h [--json]
-sunward serve               # local API
-```
-
-### API sketch
-
-```text
-GET /v1/days                           dates, model run
-GET /v1/days/{date}/places?bbox=...    daily values
-GET /v1/days/{date}/tree               cluster merge tree
-GET /v1/days/{date}/overlay.png        sunshine field
-GET /v1/travel-times?origin=lat,lon    minutes per place
-GET /v1/days/{date}/summary?origin=... summary text
-```
-
-Day data is static per ingest: serve the `data` branch files from S3 +
-CloudFront; keep the API for origin-dependent data.
-
-## 9. Learnings from the prototype
-
-- Open-Meteo returned HTTP 429 for ~1,100 locations in a burst. Batch ≤ 110
+- Open-Meteo answers bursts of ~1,100 locations with HTTP 429. Batch ≤ 110
   locations, pause, retry with back-off, cache per model run.
-- The daily `weather_code` is the most severe code of the day. On 2026-12-07
-  Munich got code 77 (snow grains) on a mostly dry, overcast day. Do not use it
+- The daily `weather_code` is the most severe code of the day: on 2026-12-07
+  Munich got code 77 (snow grains) on a mostly dry, overcast day. Never use it
   for icons or notes.
-- Normalize sunshine by daylight; absolute hours mislead across seasons.
-- Forecast vs reality: on 2026-12-07 the model gave Munich 3.0 h of sun while
+- Absolute sunshine hours mislead across seasons; normalize by daylight.
+- Forecasts can miss: on 2026-12-07 the model gave Munich 3.0 h of sun while
   it stayed foggy all day; Garmisch 7.5 h matched. Forecast quality must be
   measured, not assumed.
 - A 0.2° grid is enough for the colored field; markers need real places.
-- CARTO basemaps now require an API key.
 
 ## 10. Flights (later)
 
@@ -239,9 +187,9 @@ Each cloud step adds a note in `docs/learning/`.
 ## 12. Open questions
 
 - Region: the MVP covers the northern Alps and foreland (lon 8.9–13.9, lat
-  46.75–48.85, towns ≥ 500, decision 0006). The whole Alps (~13,600 places)
-  needs a paid Open-Meteo plan or fewer places.
+  46.75–48.85, towns ≥ 500). The whole Alps (~13,600 places) needs a paid
+  Open-Meteo plan or fewer places ([ingest](architecture.md#ingest)).
 - Peaks and lift stations: from GeoNames or a curated list?
 - Cluster similarity thresholds: absolute (2 h) or relative to daylight?
-- Ranking: currently most sunshine (whole hours) within the drive limit, shorter
-  drive first on ties. Weigh drive time ("sun per drive time") instead?
+- Ranking sorts by most sunshine (whole hours) within the drive limit, shorter
+  drive first on ties. Should it weigh drive time ("sun per drive time")?

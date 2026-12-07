@@ -1,7 +1,4 @@
-"""Open-Meteo daily forecast client: batching, rate limiting, retry and per-run cache.
-
-Provenance and caching follow docs/decisions/0005-forecast-provenance.md.
-"""
+"""Open-Meteo daily forecast client: batching, rate limiting, retry and per-run cache."""
 
 import datetime as dt
 import logging

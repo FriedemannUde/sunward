@@ -14,7 +14,7 @@ weather.
 ## Status
 
 Week 1 of the [concept](docs/concept.md) milestones: Python core with
-Open-Meteo client and CLI. See the [architecture decisions](docs/decisions/).
+Open-Meteo client and CLI. How it is built: [architecture](docs/architecture.md).
 
 ```sh
 cd backend
@@ -28,7 +28,7 @@ uv run pytest && uv run ruff check . && uv run mypy src tests
 
 | Path | Content |
 | --- | --- |
-| `data/` | Worktree of the `data` branch: the versioned data ([decision 0007](docs/decisions/0007-git-data-ledger.md)) |
+| `data/` | Worktree of the `data` branch: the versioned data ([data ledger](docs/architecture.md#data-ledger)) |
 | `cache/` | Downloads and raw API responses (gitignored) |
 | `logs/audit.jsonl` | Every outgoing HTTP request (gitignored) |
 | `logs/claude-commands.jsonl` | Every shell command Claude Code runs (gitignored) |
@@ -43,8 +43,8 @@ uv run pytest && uv run ruff check . && uv run mypy src tests
 | `web/` | TypeScript web app with MapLibre (planned) |
 | `mobile/` | Expo app (later) |
 | `infra/` | Terraform for AWS (planned) |
-| `docs/` | Concept, decisions, learning notes |
-| `prototype/` | Throwaway scripts from the first prototype; reference only |
+| `docs/` | Concept, architecture, learning notes |
+| `prototype/` | Standalone map prototype scripts; reference only |
 
 ## Data and attribution
 

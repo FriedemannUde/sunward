@@ -1,6 +1,6 @@
-"""The data ledger: JSON files in the `data` branch worktree (decision 0007).
+"""The data ledger: JSON files in the `data` branch worktree.
 
-Layout, mirrored to S3 later:
+Layout, mirrored to S3:
 
     places.json                 place catalogue
     days/index.json             dates, model run, ingest summary

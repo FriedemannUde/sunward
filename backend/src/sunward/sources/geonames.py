@@ -1,4 +1,4 @@
-"""GeoNames place import (CC BY 4.0); see docs/decisions/0006-place-catalogue.md.
+"""GeoNames place import (CC BY 4.0).
 
 Downloads `cities500` and per-country alternate names once, keeps them for
 `MAX_AGE`, and turns populated places within the region into `Place`s with

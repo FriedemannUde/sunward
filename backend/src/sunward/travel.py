@@ -1,4 +1,4 @@
-"""Travel times. Until routing exists, an estimate from straight-line distance (concept §7)."""
+"""Travel times: an estimate from straight-line distance until routing is wired in."""
 
 import math
 

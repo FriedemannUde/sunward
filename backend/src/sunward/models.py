@@ -1,4 +1,4 @@
-"""Domain model (see docs/concept.md §5). Single source of truth for the API contract."""
+"""Domain model. Single source of truth for the API contract."""
 
 import datetime as dt
 from collections.abc import Callable
@@ -22,7 +22,7 @@ def _rounded(digits: int) -> Callable[[Any], Any]:
     return round_value
 
 
-# Stored precision: what a day decision needs, no more (concept §5).
+# Stored precision: what a day decision needs, no more.
 Whole = Annotated[int, BeforeValidator(_rounded(0))]
 Tenth = Annotated[float, BeforeValidator(_rounded(1))]
 Coordinate = Annotated[float, BeforeValidator(_rounded(4))]  # ~11 m
@@ -60,7 +60,7 @@ class Origin(Frozen):
 
 
 class ForecastRun(Frozen):
-    """Provenance of a forecast; see docs/decisions/0005-forecast-provenance.md."""
+    """Provenance of a forecast. `best_match` blends models; the run is a reference model's."""
 
     model: str
     reference_model: str

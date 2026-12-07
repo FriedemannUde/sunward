@@ -1,8 +1,7 @@
 # Flight search (later use case)
 
-Status: idea and research notes, 2026-12-07. Not scheduled. Captures the
-original discussion so it survives outside the chat it came from. The weather
-map ([concept](concept.md)) comes first; this builds on its weather scoring.
+Idea and research notes; not scheduled. The weather map
+([concept](concept.md)) comes first; this builds on its weather scoring.
 
 ## 1. Problem
 
@@ -123,7 +122,7 @@ The search space explodes: 5 airports × 7 outbound days × 7 return days × 200
 destinations ≈ 50,000 searches. Stages:
 
 1. **Pre-filter** with cached prices (Travelpayouts) and weather scores.
-2. **Hand off via deep links** (first version): for the top candidates,
+2. **Hand off via deep links**: for the top candidates,
    generate prefilled search URLs on Skyscanner or Google Flights (departure
    airport, destination, dates). The user opens the link and sees the real
    price as in any normal search. Sunward does the combinatorial search and

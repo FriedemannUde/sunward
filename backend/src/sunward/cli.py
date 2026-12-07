@@ -1,4 +1,4 @@
-"""Command line interface: the interface for humans and local agents (decision 0003)."""
+"""Command line interface: the interface for humans and local agents."""
 
 import datetime as dt
 import logging

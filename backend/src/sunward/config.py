@@ -16,9 +16,9 @@ class Region:
         return self.south <= lat <= self.north and self.west <= lon <= self.east
 
 
-# Alps and foreland around Munich, as in the prototype (concept §12).
+# Northern Alps and foreland around Munich.
 REGION = Region(west=8.9, south=46.75, east=13.9, north=48.85)
-# Place density against the Open-Meteo budget: see docs/decisions/0006-place-catalogue.md.
+# Place density: ~2,400 places, four ingests a day fit the Open-Meteo free tier.
 MIN_POPULATION = 500
 
 
@@ -40,7 +40,7 @@ def _directory(variable: str, name: str) -> Path:
 
 
 def data_dir() -> Path:
-    """Worktree of the `data` branch: the versioned data ledger (decision 0007)."""
+    """Worktree of the `data` branch: the versioned data ledger."""
     return _directory("SUNWARD_DATA_DIR", "data")
 
 

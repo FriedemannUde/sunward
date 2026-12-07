@@ -1,4 +1,4 @@
-"""Derived daily values: sunshine share and note (concept §4)."""
+"""Derived daily values: sunshine share and note."""
 
 from sunward.models import DailyWeather, Note, NoteKind
 
