@@ -13,8 +13,17 @@ weather.
 
 ## Status
 
-Concept stage. See [the concept](docs/concept.md) and the
-[architecture decisions](docs/decisions/).
+Week 1 of the [concept](docs/concept.md) milestones: Python core with
+Open-Meteo client and CLI. See the [architecture decisions](docs/decisions/).
+
+```sh
+cd backend
+uv sync
+uv run sunward day sa --from München --max-drive 2h   # add --json for agents
+uv run pytest && uv run ruff check . && uv run mypy src tests
+```
+
+Forecasts are cached in `~/.cache/sunward` (override with `SUNWARD_CACHE_DIR`).
 
 ![Prototype map with clustered daily sunshine values](docs/assets/prototype-map.png)
 
@@ -22,7 +31,7 @@ Concept stage. See [the concept](docs/concept.md) and the
 
 | Path | Content |
 | --- | --- |
-| `backend/` | Python core: data ingestion, daily summaries, clustering, API, CLI (planned) |
+| `backend/` | Python core: data ingestion, daily summaries, clustering, API, CLI |
 | `web/` | TypeScript web app with MapLibre (planned) |
 | `mobile/` | Expo app (later) |
 | `infra/` | Terraform for AWS (planned) |

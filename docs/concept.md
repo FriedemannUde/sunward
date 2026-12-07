@@ -86,7 +86,8 @@ baseline: dark UI, single amber accent, Inter + Space Grotesk.
 ```text
 Place        id, name, lat, lon, elevation_m, kind (town | peak | station), source_id
 DailyWeather place_id, date, sunshine_h, daylight_h, tmax_c, tmin_c,
-             precipitation_mm, precipitation_h, gust_max_kmh, model, model_run
+             precipitation_mm, precipitation_h, gust_max_kmh, run
+ForecastRun  model, reference_model, reference_run, fetched_at (decision 0005)
 TravelTime   origin_id, place_id, minutes, source (estimate | routing)
 ClusterTree  date, nodes[] (id, children, centroid, count, sun_mean/min/max,
              tmax_min/max, wet, merge_distance)
@@ -228,3 +229,5 @@ Each cloud step adds a note in `docs/learning/`.
 - Place density: towns ≥ 500 inhabitants, plus peaks/stations with lifts?
 - Cluster similarity thresholds: absolute (2 h) or relative to daylight?
 - Store: plain files first, or SQLite/DuckDB locally?
+- Ranking: currently most sunshine (to 0.1 h) within the drive limit, shorter
+  drive first on ties. Weigh drive time ("sun per drive time") instead?

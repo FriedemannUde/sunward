@@ -20,10 +20,10 @@ dist/
 crash.log
 
 # Local data and caches
-data/
-cache/
-out/
-tiles/
+/data/
+/cache/
+/out/
+/tiles/
 
 # Secrets and machine-specific settings
 .env
