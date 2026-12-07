@@ -57,7 +57,31 @@ class DailyWeather(Frozen):
     precipitation_mm: float = Field(ge=0)
     precipitation_h: float = Field(ge=0, le=24)
     gust_max_kmh: float = Field(ge=0)
+
+
+class Forecast(Frozen):
     run: ForecastRun
+    weather: list[DailyWeather]
+
+
+class PlaceDay(Frozen):
+    place: Place
+    weather: DailyWeather
+
+
+class Day(Frozen):
+    """All places with data for one date: the unit served as `days/{date}/places.json`."""
+
+    date: dt.date
+    run: ForecastRun
+    places: list[PlaceDay]
+
+
+class DayIndex(Frozen):
+    """`days/index.json`: the dates of the current forecast."""
+
+    run: ForecastRun
+    dates: list[dt.date]
 
 
 class TravelTime(Frozen):
@@ -90,6 +114,7 @@ class RankedPlace(Frozen):
 
 class DayRanking(Frozen):
     date: dt.date
+    run: ForecastRun
     origin: Origin
     max_drive_minutes: int
     places: list[RankedPlace]

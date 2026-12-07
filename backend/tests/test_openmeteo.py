@@ -88,21 +88,22 @@ def places(n: int) -> list[Place]:
 
 def test_converts_units_and_records_provenance(tmp_path: Path) -> None:
     c, _ = client(FakeApi(), tmp_path)
-    rows = c.daily(places(1))
-    assert [r.date.isoformat() for r in rows] == DATES
-    first = rows[0]
+    forecast = c.daily(places(1))
+    assert [r.date.isoformat() for r in forecast.weather] == DATES
+    first = forecast.weather[0]
     assert first.sunshine_h == 7.5
     assert first.daylight_h == 8.5
-    assert first.run.reference_run == dt.datetime(2026, 12, 7, 12, tzinfo=dt.UTC)
-    assert first.run.model == "best_match"
+    assert forecast.run.reference_run == dt.datetime(2026, 12, 7, 12, tzinfo=dt.UTC)
+    assert forecast.run.model == "best_match"
+    assert forecast.run.fetched_at == dt.datetime(2026, 12, 7, 15, tzinfo=dt.UTC)
 
 
 def test_batches_requests_and_throttles(tmp_path: Path) -> None:
     api = FakeApi()
     c, sleeps = client(api, tmp_path, batch_size=2, locations_per_minute=60)
-    rows = c.daily(places(5))
+    forecast = c.daily(places(5))
     assert len(api.forecast_calls) == 3
-    assert len(rows) == 10
+    assert len(forecast.weather) == 10
     params = api.forecast_calls[0].url.params
     assert params["daily"] == ",".join(DAILY_VARIABLES)
     assert "models" not in params
@@ -119,7 +120,7 @@ def test_cache_avoids_second_request(tmp_path: Path) -> None:
 def test_retries_rate_limit_and_server_errors(tmp_path: Path) -> None:
     api = FakeApi(failures=[429, 503])
     c, sleeps = client(api, tmp_path, retry_delays_s=(5, 15))
-    assert len(c.daily(places(1))) == 2
+    assert len(c.daily(places(1)).weather) == 2
     assert sleeps == [5, 15]
 
 
@@ -157,7 +158,7 @@ def test_rejects_wrong_location_count(tmp_path: Path) -> None:
 def test_skips_days_with_missing_or_implausible_values(tmp_path: Path) -> None:
     api = FakeApi()
     api.override = {"sunshine_duration": [None, 3600.0], "precipitation_sum": [0.0, -1.0]}
-    assert client(api, tmp_path)[0].daily(places(1)) == []
+    assert client(api, tmp_path)[0].daily(places(1)).weather == []
 
 
 def test_corrupt_cache_entry_is_refetched(tmp_path: Path) -> None:
@@ -165,5 +166,5 @@ def test_corrupt_cache_entry_is_refetched(tmp_path: Path) -> None:
     client(api, tmp_path)[0].daily(places(1))
     (entry,) = (tmp_path / "openmeteo").iterdir()
     entry.write_text(json.dumps({"nonsense": True}))
-    assert len(client(api, tmp_path)[0].daily(places(1))) == 2
+    assert len(client(api, tmp_path)[0].daily(places(1)).weather) == 2
     assert len(api.forecast_calls) == 2

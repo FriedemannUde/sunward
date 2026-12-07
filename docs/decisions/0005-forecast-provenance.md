@@ -15,9 +15,9 @@ and the forecast response does not report one.
 - Read the latest run of a **reference model** (`dwd_icon_d2`, updated every
   3 h) from Open-Meteo's metadata endpoint
   (`/data/{model}/static/meta.json`, `last_run_initialisation_time`).
-- Every `DailyWeather` carries a `ForecastRun`: requested model, reference
-  model, reference run and fetch time. The UI labels the run as "reference
-  run", not as the run of the displayed values.
+- Every forecast and day file carries one `ForecastRun`: requested model,
+  reference model, reference run and fetch time (earliest batch). The UI
+  labels the run as "reference run", not as the run of the displayed values.
 - Cache forecast batches keyed by request parameters and reference run, so a
   new regional run invalidates the cache and repeated queries cost nothing.
 

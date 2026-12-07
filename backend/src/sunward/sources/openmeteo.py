@@ -14,7 +14,7 @@ import httpx
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError, model_validator
 
 from sunward.cache import JsonCache, cache_key
-from sunward.models import DailyWeather, ForecastRun, Place
+from sunward.models import DailyWeather, Forecast, ForecastRun, Place
 
 log = logging.getLogger(__name__)
 
@@ -113,23 +113,28 @@ class OpenMeteoClient:
         self._now = now
         self._next_request_at = 0.0
 
-    def daily(self, places: Sequence[Place]) -> list[DailyWeather]:
-        """Daily forecast for all places; rows with missing values are dropped."""
+    def daily(self, places: Sequence[Place]) -> Forecast:
+        """Daily forecast for all places; rows with missing values are dropped.
+
+        `fetched_at` is the earliest fetch of any batch, so it never overstates freshness.
+        """
         reference_run = self.reference_run()
         rows: list[DailyWeather] = []
+        fetch_times: list[dt.datetime] = []
         size = self.config.batch_size
         for start in range(0, len(places), size):
             batch = places[start : start + size]
             fetched_at, locations = self._batch(batch, reference_run)
-            run = ForecastRun(
-                model=self.config.model,
-                reference_model=self.config.reference_model,
-                reference_run=reference_run,
-                fetched_at=fetched_at,
-            )
+            fetch_times.append(fetched_at)
             for place, location in zip(batch, locations, strict=True):
-                rows.extend(_rows(place, location, run))
-        return rows
+                rows.extend(_rows(place, location))
+        run = ForecastRun(
+            model=self.config.model,
+            reference_model=self.config.reference_model,
+            reference_run=reference_run,
+            fetched_at=min(fetch_times, default=self._now()),
+        )
+        return Forecast(run=run, weather=rows)
 
     def reference_run(self) -> dt.datetime:
         """Initialisation time of the latest reference-model run."""
@@ -233,7 +238,7 @@ def _check_alignment(batch: Sequence[Place], locations: list[_Location]) -> None
             raise OpenMeteoError(f"response location does not match place {place.id}")
 
 
-def _rows(place: Place, location: _Location, run: ForecastRun) -> list[DailyWeather]:
+def _rows(place: Place, location: _Location) -> list[DailyWeather]:
     d = location.daily
     rows = []
     for i, day in enumerate(d.time):
@@ -255,7 +260,6 @@ def _rows(place: Place, location: _Location, run: ForecastRun) -> list[DailyWeat
                     precipitation_mm=precip,
                     precipitation_h=precip_h,
                     gust_max_kmh=gust,
-                    run=run,
                 )
             )
         except ValidationError as e:

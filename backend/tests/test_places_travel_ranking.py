@@ -1,7 +1,7 @@
 from pathlib import Path
 
 import pytest
-from conftest import DAY, make_place, make_weather
+from conftest import make_day, make_place, make_weather
 
 from sunward import travel
 from sunward.models import Origin, Place
@@ -64,11 +64,12 @@ def test_rank_by_sunshine_then_drive_within_limit() -> None:
     far = make_place("far", 47.4, 11.0)
     sunnier = make_place("sunnier", 47.6, 11.4)
     too_far = make_place("toofar", 46.0, 11.0)
-    weather = {
-        "near": make_weather("near", sunshine_h=6.02),
-        "far": make_weather("far", sunshine_h=6.04),  # equal to 0.1 h: drive decides
-        "sunnier": make_weather("sunnier", sunshine_h=7.0),
-        "toofar": make_weather("toofar", sunshine_h=8.0),
-    }
-    ranking = rank_day(DAY, MUNICH, [near, far, sunnier, too_far], weather, 120)
+    day = make_day(
+        (near, make_weather("near", sunshine_h=6.02)),
+        (far, make_weather("far", sunshine_h=6.04)),  # equal to 0.1 h: drive decides
+        (sunnier, make_weather("sunnier", sunshine_h=7.0)),
+        (too_far, make_weather("toofar", sunshine_h=8.0)),
+    )
+    ranking = rank_day(day, MUNICH, 120)
     assert [r.place.id for r in ranking.places] == ["sunnier", "near", "far"]
+    assert ranking.run == day.run

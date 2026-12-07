@@ -17,6 +17,7 @@ from sunward.places import PlacesNotImportedError, load_places, resolve_origin, 
 from sunward.ranking import rank_day
 from sunward.sources import geonames
 from sunward.sources.openmeteo import OpenMeteoClient, OpenMeteoConfig, OpenMeteoError
+from sunward.store import NoForecastError, read_day, read_index, write_days
 
 app = typer.Typer(no_args_is_help=True, help="Find sunny places within reach.")
 places_app = typer.Typer(no_args_is_help=True, help="Manage the place catalogue.")
@@ -89,6 +90,22 @@ def import_places(
 
 
 @app.command()
+def ingest() -> None:
+    """Fetch the forecast for all places and write the day files (see decision 0006)."""
+    places = _load_places()
+    try:
+        with httpx.Client() as http:
+            client = OpenMeteoClient(http, JsonCache(config.cache_dir()), OpenMeteoConfig())
+            forecast = client.daily(places)
+    except OpenMeteoError as e:
+        typer.echo(f"Open-Meteo request failed: {e}", err=True)
+        raise typer.Exit(1) from None
+    index = write_days(config.data_dir(), places, forecast)
+    span = f"{index.dates[0]}..{index.dates[-1]}" if index.dates else "no dates"
+    typer.echo(f"{len(forecast.weather)} daily values for {len(places)} places, {span}")
+
+
+@app.command()
 def day(
     day: Annotated[str, typer.Argument(help="heute, morgen, mo..so or YYYY-MM-DD")],
     origin: Annotated[str, typer.Option("--from", help="Place name or lat,lon")] = "München",
@@ -96,32 +113,26 @@ def day(
     limit: Annotated[int, typer.Option(min=1, help="Number of places to show")] = 15,
     as_json: Annotated[bool, typer.Option("--json", help="Machine-readable output")] = False,
 ) -> None:
-    """Rank places by sunshine for one day within a drive-time limit."""
-    forecast_config = OpenMeteoConfig()
-    tz = ZoneInfo(forecast_config.timezone)
+    """Rank places by sunshine for one day from the stored forecast."""
+    tz = ZoneInfo(OpenMeteoConfig.timezone)
     date = parse_day(day, dt.datetime.now(tz).date())
     max_minutes = parse_duration(max_drive)
-    places = _load_places()
     try:
-        start = resolve_origin(places, origin)
+        start = resolve_origin(_load_places(), origin)
     except LookupError as e:
         raise typer.BadParameter(str(e), param_hint="--from") from None
 
     try:
-        with httpx.Client() as http:
-            client = OpenMeteoClient(http, JsonCache(config.cache_dir()), forecast_config)
-            rows = client.daily(places)
-    except OpenMeteoError as e:
-        typer.echo(f"Open-Meteo request failed: {e}", err=True)
+        index = read_index(config.data_dir())
+        if date not in index.dates:
+            span = f"{index.dates[0]}..{index.dates[-1]}" if index.dates else "none"
+            raise typer.BadParameter(f"{date} is outside the forecast ({span})", param_hint="DAY")
+        stored = read_day(config.data_dir(), date)
+    except NoForecastError as e:
+        typer.echo(str(e), err=True)
         raise typer.Exit(1) from None
 
-    available = sorted({r.date for r in rows})
-    if date not in available:
-        span = f"{available[0]}..{available[-1]}" if available else "none"
-        raise typer.BadParameter(f"{date} is outside the forecast ({span})", param_hint="DAY")
-
-    weather = {r.place_id: r for r in rows if r.date == date}
-    ranking = rank_day(date, start, places, weather, max_minutes)
+    ranking = rank_day(stored, start, max_minutes)
     ranking = ranking.model_copy(update={"places": ranking.places[:limit]})
     if as_json:
         typer.echo(ranking.model_dump_json(indent=2))
@@ -154,5 +165,5 @@ def render(ranking: DayRanking, tz: dt.tzinfo) -> str:
             for c, (v, w) in enumerate(zip(row, widths, strict=True))
         )
         lines.append("  ".join(cells).rstrip())
-    lines += ["", strings.TRAVEL_ESTIMATE, strings.source(ranking.places[0].weather.run, tz)]
+    lines += ["", strings.TRAVEL_ESTIMATE, strings.source(ranking.run, tz)]
     return "\n".join(lines)

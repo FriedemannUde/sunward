@@ -19,7 +19,7 @@ class Region:
 # Alps and foreland around Munich, as in the prototype (concept §12).
 REGION = Region(west=8.9, south=46.75, east=13.9, north=48.85)
 # Place density against the Open-Meteo budget: see docs/decisions/0006-place-catalogue.md.
-MIN_POPULATION = 1000
+MIN_POPULATION = 500
 
 
 def cache_dir() -> Path:

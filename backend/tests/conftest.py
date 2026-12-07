@@ -2,7 +2,7 @@ import datetime as dt
 
 import pytest
 
-from sunward.models import DailyWeather, ForecastRun, Place, PlaceKind
+from sunward.models import DailyWeather, Day, ForecastRun, Place, PlaceDay, PlaceKind
 
 RUN = ForecastRun(
     model="best_match",
@@ -27,9 +27,11 @@ def make_weather(place_id: str = "a", /, **values: float) -> DailyWeather:
         "precipitation_h": 0.0,
         "gust_max_kmh": 20.0,
     }
-    return DailyWeather.model_validate(
-        {"place_id": place_id, "date": DAY, "run": RUN, **defaults, **values}
-    )
+    return DailyWeather.model_validate({"place_id": place_id, "date": DAY, **defaults, **values})
+
+
+def make_day(*entries: tuple[Place, DailyWeather]) -> Day:
+    return Day(date=DAY, run=RUN, places=[PlaceDay(place=p, weather=w) for p, w in entries])
 
 
 @pytest.fixture
