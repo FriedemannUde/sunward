@@ -47,7 +47,7 @@ def test_render_shows_source_and_estimate_marker() -> None:
     ranking = rank_day(day, origin, 120)
     text = render(ranking, ZoneInfo("Europe/Berlin"))
     assert "Sa, 12.12.2026" in text
-    assert "7,5 h" in text
+    assert "8 h" in text
     assert "sonnig" in text
     assert "~1:" in text
     assert "Fahrzeiten geschätzt" in text

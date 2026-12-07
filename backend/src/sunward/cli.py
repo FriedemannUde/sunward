@@ -148,9 +148,9 @@ def render(ranking: DayRanking, tz: dt.tzinfo) -> str:
         (
             str(i),
             r.place.name,
-            f"{strings.number(r.weather.sunshine_h)} h",
+            f"{r.weather.sunshine_h} h",
             f"{round(r.sun_share * 100)} %",
-            f"{strings.number(r.weather.tmax_c, 0)}°",
+            f"{r.weather.tmax_c}°",
             strings.note(r.note),
             f"~{strings.duration(r.travel.minutes)}",
         )

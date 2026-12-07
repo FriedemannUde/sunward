@@ -61,7 +61,7 @@ region can be scanned at a glance, plus ranking by sun per travel time.
 The prototype (screenshot in `docs/assets/prototype-map.png`) is the visual
 baseline: dark UI, single amber accent, Inter + Space Grotesk.
 
-- **Single place marker:** colored disc with sunshine hours ("7,5"), label with
+- **Single place marker:** colored disc with sunshine hours ("8"), label with
   name and "max° · note".
 - **Cluster marker:** disc with mean sunshine hours and a count badge only.
   Details (number of places, sunshine range, temperature range) appear **on
@@ -95,6 +95,11 @@ TravelTime   origin_id, place_id, minutes, source (estimate | routing)
 ClusterTree  date, nodes[] (id, children, centroid, count, sun_mean/min/max,
              tmax_min/max, wet, merge_distance)
 ```
+
+Stored precision (rounded half away from zero in the models): whole numbers for
+sunshine, temperatures, gusts, precipitation hours and elevation; 0.1 for
+daylight (legend, share denominator) and precipitation (1 mm threshold);
+4 decimals (~11 m) for coordinates.
 
 ## 6. Clustering
 
@@ -227,5 +232,5 @@ Each cloud step adds a note in `docs/learning/`.
   needs a paid Open-Meteo plan or fewer places.
 - Peaks and lift stations: from GeoNames or a curated list?
 - Cluster similarity thresholds: absolute (2 h) or relative to daylight?
-- Ranking: currently most sunshine (to 0.1 h) within the drive limit, shorter
+- Ranking: currently most sunshine (whole hours) within the drive limit, shorter
   drive first on ties. Weigh drive time ("sun per drive time") instead?

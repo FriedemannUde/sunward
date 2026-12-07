@@ -5,7 +5,7 @@ from sunward.models import Day, DayRanking, Origin, RankedPlace
 
 
 def rank_day(day: Day, origin: Origin, max_drive_minutes: int) -> DayRanking:
-    """Most sunshine first (to 0.1 h, finer is noise); shorter drive breaks ties."""
+    """Most sunshine first (whole hours); shorter drive breaks ties."""
     ranked: list[RankedPlace] = []
     for entry in day.places:
         t = travel.estimate(origin, entry.place)
@@ -21,7 +21,7 @@ def rank_day(day: Day, origin: Origin, max_drive_minutes: int) -> DayRanking:
                 travel=t,
             )
         )
-    ranked.sort(key=lambda r: (-round(r.weather.sunshine_h, 1), r.travel.minutes, r.place.name))
+    ranked.sort(key=lambda r: (-r.weather.sunshine_h, r.travel.minutes, r.place.name))
     return DayRanking(
         date=day.date,
         run=day.run,
