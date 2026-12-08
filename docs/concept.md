@@ -167,18 +167,18 @@ preferences, cost model, market, data sources and search strategy (official
 APIs and deep links only, no scraping) are in
 [flight-search.md](flight-search.md).
 
-## 11. Milestones (4 weeks from 2026-12-08)
+## 11. Phases
 
-1. **Week 1 – Python core.** Repo setup, CI (ruff, mypy, pytest), GeoNames
+1. **Phase 1 – Python core.** Repo setup, CI (ruff, mypy, pytest), GeoNames
    import, Open-Meteo client with batching and cache, daily model and notes,
    clustering tree with tests, CLI `day` ranking. Docker locally.
-2. **Week 2 – Map + first cloud step.** Web app with MapLibre (layers, markers,
+2. **Phase 2 – Map + first cloud step.** Web app with MapLibre (layers, markers,
    hover details, gestures, day strip). AWS account bootstrap, Terraform base,
    web app on S3 + CloudFront.
-3. **Week 3 – Backend in the cloud.** Scheduled ingest Lambda → S3, API Lambda,
+3. **Phase 3 – Backend in the cloud.** Scheduled ingest Lambda → S3, API Lambda,
    GitHub Actions deploy via OIDC, logs and alarm. Use on the phone via the
    real URL.
-4. **Week 4 – Value + optional app.** Real travel times and isochrones, sunshine
+4. **Phase 4 – Value + optional app.** Real travel times and isochrones, sunshine
    field, LLM summary (Claude API and Bedrock) with an evaluation set; forecast
    vs DWD observation check. Optional: Expo app to TestFlight.
 

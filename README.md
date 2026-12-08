@@ -13,7 +13,7 @@ weather.
 
 ## Status
 
-Week 1 of the [concept](docs/concept.md) milestones: Python core with
+Phase 1 of the [concept](docs/concept.md#11-phases): Python core with
 Open-Meteo client and CLI. How it is built: [architecture](docs/architecture.md).
 
 ```sh
