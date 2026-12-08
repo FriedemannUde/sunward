@@ -133,6 +133,14 @@ def commit(data_dir: Path, message: str) -> bool:
     return True
 
 
+def push(data_dir: Path) -> bool:
+    """Push the ledger to `origin`, earlier unpushed commits included; False if no remote."""
+    if not (data_dir / ".git").exists() or "origin" not in _git(data_dir, "remote").split():
+        return False
+    _git(data_dir, "push", "--quiet", "origin", f"HEAD:refs/heads/{BRANCH}")
+    return True
+
+
 def _git(cwd: Path, *args: str) -> str:
     result = subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True, check=False)
     if result.returncode != 0:

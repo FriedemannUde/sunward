@@ -138,8 +138,9 @@ The **`data` branch** of this repository is the source of truth and audit
 trail for served data, with its own history separate from `main`.
 
 - Locally it is a git worktree at `data/` (`sunward data init`).
-  `sunward places import` and `sunward ingest` write there and commit
-  directly; data changes need no review.
+  `sunward places import` and `sunward ingest` write there, commit and push
+  to `origin` directly; data changes need no review. A failed push exits
+  non-zero and the next run pushes the commits it left behind.
 - Files are JSON with one list element per line, sorted by id, so `git diff`
   shows exactly which places changed. `days/index.json` records each ingest:
   start and end time, place count and requests per source.
@@ -170,8 +171,8 @@ The `sunward` CLI exposes every capability, with human-readable output and
 
 ```text
 sunward data init           # check out the `data` branch at data/
-sunward places import       # GeoNames → places.json, commit
-sunward ingest              # fetch forecasts, build days, trees, overlays, commit
+sunward places import       # GeoNames → places.json, commit, push
+sunward ingest              # fetch forecasts, build days, trees, overlays, commit, push
 sunward day sa --from München --max-drive 2h [--json]
 sunward serve               # local API
 ```

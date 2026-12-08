@@ -4,6 +4,7 @@ import datetime as dt
 import logging
 import re
 from collections import Counter
+from pathlib import Path
 from typing import Annotated
 from zoneinfo import ZoneInfo
 
@@ -20,6 +21,7 @@ from sunward.store import (
     StoreError,
     commit,
     init_ledger,
+    push,
     read_day,
     read_index,
     read_places,
@@ -68,6 +70,18 @@ def _fail(message: str) -> typer.Exit:
     return typer.Exit(1)
 
 
+def _record(data_dir: Path, message: str) -> str:
+    """Commit and push the ledger; the status suffix for the command's output line."""
+    committed = commit(data_dir, message)
+    try:
+        pushed = push(data_dir)
+    except StoreError as e:
+        status = "committed locally" if committed else "nothing new"
+        raise _fail(f"{status}; push failed, run `git -C data push`: {e}") from None
+    done = [word for word, flag in (("committed", committed), ("pushed", pushed)) if flag]
+    return f" ({', '.join(done)})" if done else ""
+
+
 @app.callback()
 def main(
     quiet: Annotated[bool, typer.Option("--quiet", "-q", help="Warnings only")] = False,
@@ -92,7 +106,7 @@ def import_places(
         int, typer.Option(min=0, help="Minimum population of a town")
     ] = config.MIN_POPULATION,
 ) -> None:
-    """Import towns in the region from GeoNames, add curated peaks, commit to the ledger."""
+    """Import towns in the region from GeoNames, add curated peaks, commit and push the ledger."""
     try:
         with http.client("geonames", config.audit_log()) as client:
             towns = geonames.import_places(
@@ -105,13 +119,13 @@ def import_places(
     path = write_places(data_dir, places)
     countries = Counter(p.country_code for p in places)
     summary = ", ".join(f"{c} {n}" for c, n in sorted(countries.items(), key=lambda i: str(i[0])))
-    committed = commit(data_dir, f"Import places: {len(places)} ({summary})")
-    typer.echo(f"{len(places)} places ({summary}) -> {path}{' (committed)' if committed else ''}")
+    status = _record(data_dir, f"Import places: {len(places)} ({summary})")
+    typer.echo(f"{len(places)} places ({summary}) -> {path}{status}")
 
 
 @app.command()
 def ingest() -> None:
-    """Fetch the forecast for all places, write the day files, commit to the ledger."""
+    """Fetch the forecast for all places, write the day files, commit and push the ledger."""
     data_dir = config.data_dir()
     places = _places()
     started_at = dt.datetime.now(dt.UTC)
@@ -131,13 +145,13 @@ def ingest() -> None:
     index = write_days(data_dir, forecast, summary)
     span = f"{index.dates[0]}..{index.dates[-1]}" if index.dates else "no dates"
     run = forecast.run.reference_run.strftime("%Y-%m-%d %H UTC")
-    committed = commit(
+    status = _record(
         data_dir,
         f"Ingest {span}: reference run {run}, {len(places)} places, requests {summary.requests}",
     )
     typer.echo(
         f"{len(forecast.weather)} daily values for {len(places)} places, {span}, "
-        f"requests {summary.requests}{' (committed)' if committed else ''}"
+        f"requests {summary.requests}{status}"
     )
 
 
