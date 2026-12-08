@@ -1,0 +1,100 @@
+import datetime as dt
+import json
+import subprocess
+from pathlib import Path
+
+import pytest
+from conftest import RUN, make_place, make_weather
+
+from sunward.models import Forecast, IngestSummary
+from sunward.store import (
+    StoreError,
+    commit,
+    init_ledger,
+    read_day,
+    read_index,
+    read_places,
+    write_days,
+    write_places,
+)
+
+SAT, SUN = dt.date(2026, 12, 12), dt.date(2026, 12, 13)
+SUMMARY = IngestSummary(
+    started_at=RUN.fetched_at, finished_at=RUN.fetched_at, places=2, requests={"open-meteo": 2}
+)
+
+
+def forecast(*dates: dt.date) -> Forecast:
+    weather = [
+        make_weather(pid).model_copy(update={"date": d}) for d in dates for pid in ("b", "a")
+    ]
+    return Forecast(run=RUN, weather=weather)
+
+
+def test_write_and_read_days(tmp_path: Path) -> None:
+    write_places(tmp_path, [make_place("b"), make_place("a")])
+    index = write_days(tmp_path, forecast(SAT, SUN), SUMMARY)
+    assert index.dates == [SAT, SUN]
+    assert read_index(tmp_path) == index
+    assert read_index(tmp_path).ingest.requests == {"open-meteo": 2}
+    day = read_day(tmp_path, SUN)
+    assert day.run == RUN
+    assert [(e.place.id, e.weather.date) for e in day.places] == [("a", SUN), ("b", SUN)]
+
+
+def test_files_have_one_row_per_line_sorted_by_id(tmp_path: Path) -> None:
+    write_places(tmp_path, [make_place("b"), make_place("a")])
+    write_days(tmp_path, forecast(SAT), SUMMARY)
+    weather = (tmp_path / "days" / "2026-12-12" / "weather.json").read_text()
+    rows = [line for line in weather.splitlines() if '"place_id"' in line]
+    assert [json.loads(r.rstrip(","))["place_id"] for r in rows] == ["a", "b"]
+    places = (tmp_path / "places.json").read_text().splitlines()
+    assert sum('"id"' in line for line in places) == 2
+
+
+def test_new_forecast_removes_stale_days(tmp_path: Path) -> None:
+    write_places(tmp_path, [make_place("a"), make_place("b")])
+    write_days(tmp_path, forecast(SAT, SUN), SUMMARY)
+    write_days(tmp_path, forecast(SUN), SUMMARY)
+    assert read_index(tmp_path).dates == [SUN]
+    with pytest.raises(StoreError):
+        read_day(tmp_path, SAT)
+
+
+@pytest.mark.parametrize(
+    ("read", "remedy"),
+    [(read_index, "sunward ingest"), (read_places, "sunward places import")],
+)
+def test_missing_files_explain_remedy(tmp_path: Path, read: object, remedy: str) -> None:
+    with pytest.raises(StoreError, match=remedy):
+        read(tmp_path)  # type: ignore[operator]
+
+
+def git(cwd: Path, *args: str) -> str:
+    return subprocess.run(
+        ["git", *args], cwd=cwd, check=True, capture_output=True, text=True
+    ).stdout
+
+
+def test_ledger_commits_to_data_branch(tmp_path: Path) -> None:
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    git(repo, "init", "--quiet", "-b", "main")
+    git(repo, "config", "user.email", "test@example.com")
+    git(repo, "config", "user.name", "Test")
+    git(repo, "commit", "--quiet", "--allow-empty", "-m", "main")
+    data = repo / "data"
+
+    assert "created branch data" in init_ledger(repo, data)
+    assert "already" in init_ledger(repo, data)
+    write_places(data, [make_place("a")])
+    assert commit(data, "Import places")
+    assert not commit(data, "nothing changed")
+    assert git(data, "log", "--format=%s").splitlines() == ["Import places", "Start data ledger"]
+    assert git(repo, "log", "--format=%s", "main").splitlines() == ["main"]
+    assert (data / "README.md").is_file()
+
+
+def test_commit_without_ledger_is_a_no_op(tmp_path: Path) -> None:
+    write_places(tmp_path, [make_place("a")])
+    assert not commit(tmp_path, "x")

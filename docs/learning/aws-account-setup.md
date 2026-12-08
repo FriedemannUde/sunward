@@ -29,7 +29,7 @@ example 10 USD) with email alerts at 50 %, 80 % and 100 %.
 3. Install tools: `brew install awscli terraform`.
 4. `aws configure sso` → profile `sunward`; log in with `aws sso login --profile sunward`.
 5. No long-lived access keys on the laptop; CI uses GitHub OIDC
-   ([decision 0002](../decisions/0002-aws-serverless-terraform.md)).
+   ([architecture](../architecture.md#cloud)).
 
 ## Concepts
 

@@ -13,8 +13,25 @@ weather.
 
 ## Status
 
-Concept stage. See [the concept](docs/concept.md) and the
-[architecture decisions](docs/decisions/).
+Phase 1 of the [concept](docs/concept.md#11-phases): Python core with
+Open-Meteo client and CLI. How it is built: [architecture](docs/architecture.md).
+
+```sh
+cd backend
+uv sync
+uv run sunward data init                              # `data` branch → ../data
+uv run sunward places import                          # GeoNames → places.json, commit
+uv run sunward ingest                                 # Open-Meteo → day files, commit (~5 min)
+uv run sunward day sa --from München --max-drive 2h   # add --json for agents
+uv run pytest && uv run ruff check . && uv run mypy src tests
+```
+
+| Path | Content |
+| --- | --- |
+| `data/` | Worktree of the `data` branch: the versioned data ([data ledger](docs/architecture.md#data-ledger)) |
+| `cache/` | Downloads and raw API responses (gitignored) |
+| `logs/audit.jsonl` | Every outgoing HTTP request (gitignored) |
+| `logs/claude-commands.jsonl` | Every shell command Claude Code runs (gitignored) |
 
 ![Prototype map with clustered daily sunshine values](docs/assets/prototype-map.png)
 
@@ -22,17 +39,17 @@ Concept stage. See [the concept](docs/concept.md) and the
 
 | Path | Content |
 | --- | --- |
-| `backend/` | Python core: data ingestion, daily summaries, clustering, API, CLI (planned) |
+| `backend/` | Python core: data ingestion, daily summaries, clustering, API, CLI |
 | `web/` | TypeScript web app with MapLibre (planned) |
 | `mobile/` | Expo app (later) |
 | `infra/` | Terraform for AWS (planned) |
-| `docs/` | Concept, decisions, learning notes |
-| `prototype/` | Throwaway scripts from the first prototype; reference only |
+| `docs/` | Concept, architecture, learning notes |
+| `prototype/` | Standalone map prototype scripts; reference only |
 
 ## Data and attribution
 
 Weather data: [Open-Meteo](https://open-meteo.com/) (CC BY 4.0).
-Place data: [GeoNames](https://www.geonames.org/) (CC BY 4.0, planned).
+Place data: [GeoNames](https://www.geonames.org/) (CC BY 4.0).
 Map data: © OpenStreetMap contributors.
 
 ## License

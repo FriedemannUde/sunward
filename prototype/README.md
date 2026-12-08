@@ -1,12 +1,12 @@
 # Prototype scripts
 
-Throwaway scripts from the first map prototype (2026-12-07). Reference only;
+Standalone scripts that render a static map of daily sunshine. Reference only;
 not part of the product. They show the data flow end to end:
 
 | Script | Purpose |
 | --- | --- |
 | `common.py` | Map extent and Web Mercator projection at zoom 9 |
-| `places.py` | Hand-picked list of 104 places (to be replaced by GeoNames) |
+| `places.py` | Hand-picked list of 104 places |
 | `fetch_places.py` | Open-Meteo daily forecast for all places, 7 days |
 | `fetch_lib.py`, `fetch_grid.py` | 0.2° sunshine grid with batching and retry (rate limits) |
 | `build_data.py` | Compact place data, drive-time estimate, daily sunshine overlays |

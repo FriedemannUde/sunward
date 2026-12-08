@@ -1,7 +1,8 @@
 # Sunward concept
 
-Status: draft, 2026-12-07. This document carries everything decided so far; a
-new contributor (human or agent) should not need any other context.
+What Sunward is for and what it does. Together with the
+[architecture](architecture.md), a new contributor (human or agent) needs no
+other context.
 
 ## 1. Why
 
@@ -58,15 +59,14 @@ region can be scanned at a glance, plus ranking by sun per travel time.
 
 ## 4. UX
 
-The prototype (screenshot in `docs/assets/prototype-map.png`) is the visual
-baseline: dark UI, single amber accent, Inter + Space Grotesk.
+The visual baseline is the map in `docs/assets/prototype-map.png`: dark UI,
+single amber accent, Inter + Space Grotesk.
 
-- **Single place marker:** colored disc with sunshine hours ("7,5"), label with
+- **Single place marker:** colored disc with sunshine hours ("8"), label with
   name and "max° · note".
 - **Cluster marker:** disc with mean sunshine hours and a count badge only.
   Details (number of places, sunshine range, temperature range) appear **on
-  hover** (tap on mobile). Prototype feedback: always-visible cluster labels
-  are too cluttered.
+  hover** (tap on mobile); always-visible cluster labels clutter the map.
 - **Zoom:** trackpad pinch, mouse wheel, double click, +/− buttons; clicking a
   cluster zooms into it. Use the map library's native gestures.
 - **Color scale:** five steps by *share of possible sunshine*
@@ -84,13 +84,24 @@ baseline: dark UI, single amber accent, Inter + Space Grotesk.
 ## 5. Domain model
 
 ```text
-Place        id, name, lat, lon, elevation_m, kind (town | peak | station), source_id
+Place        id, name, lat, lon, elevation_m, kind (town | peak | station),
+             population, country_code, source_id
 DailyWeather place_id, date, sunshine_h, daylight_h, tmax_c, tmin_c,
-             precipitation_mm, precipitation_h, gust_max_kmh, model, model_run
+             precipitation_mm, precipitation_h, gust_max_kmh
+ForecastRun  model, reference_model, reference_run, fetched_at
+DayWeather   date, run, weather[]: days/{date}/weather.json
+DayIndex     run, dates, ingest (times, places, requests per source):
+             days/index.json
+Day          DayWeather joined with places.json, for ranking and clustering
 TravelTime   origin_id, place_id, minutes, source (estimate | routing)
 ClusterTree  date, nodes[] (id, children, centroid, count, sun_mean/min/max,
              tmax_min/max, wet, merge_distance)
 ```
+
+Stored precision (rounded half away from zero in the models): whole numbers for
+sunshine, temperatures, gusts, precipitation hours and elevation; 0.1 for
+daylight (legend, share denominator) and precipitation (1 mm threshold);
+4 decimals (~11 m) for coordinates.
 
 ## 6. Clustering
 
@@ -115,8 +126,8 @@ Thresholds are configuration, covered by unit tests with synthetic data (for
 example two groups of places 10 km apart with 7 h vs 1 h of sun must never
 merge).
 
-The prototype ran this client-side on 104 places (O(n³), fine). Real data
-(thousands of GeoNames places) requires the server-side tree.
+The tree is built on the server: naive agglomeration is O(n³), fine for a
+hundred places, too slow in a client for thousands.
 
 ## 7. Data sources
 
@@ -124,98 +135,50 @@ The prototype ran this client-side on 104 places (O(n³), fine). Real data
 | --- | --- | --- |
 | Forecast | Open-Meteo `/v1/forecast`, daily | Free for non-commercial use; commercial needs a paid plan. Multi-location requests; limit ~600 location-calls/min |
 | Models | Open-Meteo best match (DWD ICON-D2/ICON-EU in the region) | Later: compare models (ICON-D2, MeteoSwiss ICON-CH, ECMWF) |
-| Places | GeoNames `cities500` + peaks, filtered by region | CC BY 4.0 |
+| Places | GeoNames `cities500` + curated peaks, filtered by region ([catalogue](architecture.md#place-catalogue)) | CC BY 4.0 |
 | Base map | OpenFreeMap vector tiles | No key |
-| Satellite, terrain | MapTiler (free key) | Esri tiles were used in the prototype only |
-| Travel time | openrouteservice matrix + isochrones (free key) | Until then: estimate `distance × 1.35 / 85 km/h + 12 min` |
+| Satellite, terrain | MapTiler (free key) | |
+| Travel time | openrouteservice matrix + isochrones (free key) | Without routing: estimate `distance × 1.35 / 85 km/h + 12 min`, marked as estimate |
 | Observations (evaluation) | DWD open data, station sunshine duration | To measure forecast quality, see §11 |
 | Summary text | Claude API and Amazon Bedrock (small, fast model) | Strict schema; only supplied values |
 
 ## 8. Architecture
 
-Weather is the same for all users; only the start location is personal.
+See [architecture.md](architecture.md): stack, cloud, data pipeline, CLI and
+API.
 
-```text
-                 every 3 h
-EventBridge ──► ingest (Lambda, Python) ──► Open-Meteo
-                       │
-                       ▼
-              S3: days/{date}/places.json, tree.json, overlay.png
-                       │  (CloudFront)
-                       ▼
- web (React + MapLibre) ◄──► API (Lambda, FastAPI): travel times, summary
-```
+## 9. Data pitfalls
 
-- **backend/** Python package `sunward` (uv, FastAPI, Pydantic, httpx, typer,
-  pytest, ruff, mypy strict). Modules: `places`, `sources/openmeteo`,
-  `daily` (summaries, notes), `clustering`, `overlay`, `travel`, `summary`,
-  `api`, `cli`.
-- **web/** Vite + React + TypeScript + MapLibre GL JS. Types generated from the
-  OpenAPI schema.
-- **mobile/** later: Expo + `maplibre-react-native`, sharing types.
-- **infra/** Terraform.
-
-### CLI (agent and human interface)
-
-```text
-sunward places import       # GeoNames → local store
-sunward ingest              # fetch forecasts, build days, trees, overlays
-sunward day sa --from München --max-drive 2h [--json]
-sunward serve               # local API
-```
-
-### API sketch
-
-```text
-GET /v1/days                           dates, model run
-GET /v1/days/{date}/places?bbox=...    daily values
-GET /v1/days/{date}/tree               cluster merge tree
-GET /v1/days/{date}/overlay.png        sunshine field
-GET /v1/travel-times?origin=lat,lon    minutes per place
-GET /v1/days/{date}/summary?origin=... summary text
-```
-
-Day data is static per model run: serve it as files (S3 + CloudFront); keep the
-API for origin-dependent data.
-
-## 9. Learnings from the prototype
-
-- Open-Meteo returned HTTP 429 for ~1,100 locations in a burst. Batch ≤ 110
+- Open-Meteo answers bursts of ~1,100 locations with HTTP 429. Batch ≤ 110
   locations, pause, retry with back-off, cache per model run.
-- The daily `weather_code` is the most severe code of the day. On 2026-12-07
-  Munich got code 77 (snow grains) on a mostly dry, overcast day. Do not use it
+- The daily `weather_code` is the most severe code of the day: on 2026-12-07
+  Munich got code 77 (snow grains) on a mostly dry, overcast day. Never use it
   for icons or notes.
-- Normalize sunshine by daylight; absolute hours mislead across seasons.
-- Forecast vs reality: on 2026-12-07 the model gave Munich 3.0 h of sun while
+- Absolute sunshine hours mislead across seasons; normalize by daylight.
+- Forecasts can miss: on 2026-12-07 the model gave Munich 3.0 h of sun while
   it stayed foggy all day; Garmisch 7.5 h matched. Forecast quality must be
   measured, not assumed.
 - A 0.2° grid is enough for the colored field; markers need real places.
-- CARTO basemaps now require an API key.
 
-## 10. Flights (later, kept for context)
+## 10. Flights (later)
 
-Search all combinations of nearby departure airports (reachable by car within
-a few hours, including drive cost), ±n days for outbound and return, and open
-destinations. Score: ticket + ground cost + (extra travel hours × user's hourly
-value) + transfer penalty; filter impractical connections (many stops, airport
-changes). Destination weather scored against preferences, for example ideal
-24 °C, minimum 16 °C, maximum 32 °C, no rain, no strong wind, little cloud;
-forecast within ~10 days, climatology beyond. Flight data access is the hard
-part (Skyscanner partner-only; candidates: Travelpayouts cached prices for
-pre-filtering, Duffel for live offers).
+Flexible flight search scored by total cost and destination weather. Problem,
+preferences, cost model, market, data sources and search strategy (official
+APIs and deep links only, no scraping) are in
+[flight-search.md](flight-search.md).
 
-## 11. Milestones (4 weeks from 2026-12-08)
+## 11. Phases
 
-1. **Week 1 – Python core.** Repo setup, CI (ruff, mypy, pytest), GeoNames
+1. **Phase 1 – Python core.** Repo setup, CI (ruff, mypy, pytest), GeoNames
    import, Open-Meteo client with batching and cache, daily model and notes,
    clustering tree with tests, CLI `day` ranking. Docker locally.
-2. **Week 2 – Map + first cloud step.** Web app with MapLibre (layers, markers,
+2. **Phase 2 – Map + first cloud step.** Web app with MapLibre (layers, markers,
    hover details, gestures, day strip). AWS account bootstrap, Terraform base,
    web app on S3 + CloudFront.
-3. **Week 3 – Backend in the cloud.** Scheduled ingest Lambda → S3, API Lambda,
+3. **Phase 3 – Backend in the cloud.** Scheduled ingest Lambda → S3, API Lambda,
    GitHub Actions deploy via OIDC, logs and alarm. Use on the phone via the
    real URL.
-4. **Week 4 – Value + optional app.** Real travel times and isochrones, sunshine
+4. **Phase 4 – Value + optional app.** Real travel times and isochrones, sunshine
    field, LLM summary (Claude API and Bedrock) with an evaluation set; forecast
    vs DWD observation check. Optional: Expo app to TestFlight.
 
@@ -223,8 +186,10 @@ Each cloud step adds a note in `docs/learning/`.
 
 ## 12. Open questions
 
-- Region for the MVP: Alps and foreland (lon 8.9–13.9, lat 46.75–48.85, as in
-  the prototype) or all of Germany/Austria/Switzerland?
-- Place density: towns ≥ 500 inhabitants, plus peaks/stations with lifts?
+- Region: the MVP covers the northern Alps and foreland (lon 8.9–13.9, lat
+  46.75–48.85, towns ≥ 500). The whole Alps (~13,600 places) needs a paid
+  Open-Meteo plan or fewer places ([ingest](architecture.md#ingest)).
+- Peaks and lift stations: from GeoNames or a curated list?
 - Cluster similarity thresholds: absolute (2 h) or relative to daylight?
-- Store: plain files first, or SQLite/DuckDB locally?
+- Ranking sorts by most sunshine (whole hours) within the drive limit, shorter
+  drive first on ties. Should it weigh drive time ("sun per drive time")?
