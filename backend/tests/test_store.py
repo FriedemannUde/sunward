@@ -11,6 +11,7 @@ from sunward.store import (
     StoreError,
     commit,
     init_ledger,
+    push,
     read_day,
     read_index,
     read_places,
@@ -93,6 +94,13 @@ def test_ledger_commits_to_data_branch(tmp_path: Path) -> None:
     assert git(data, "log", "--format=%s").splitlines() == ["Import places", "Start data ledger"]
     assert git(repo, "log", "--format=%s", "main").splitlines() == ["main"]
     assert (data / "README.md").is_file()
+
+    assert not push(data)  # no remote
+    origin = tmp_path / "origin.git"
+    git(tmp_path, "init", "--quiet", "--bare", str(origin))
+    git(repo, "remote", "add", "origin", str(origin))
+    assert push(data)
+    assert git(origin, "log", "--format=%s", "data").splitlines()[0] == "Import places"
 
 
 def test_commit_without_ledger_is_a_no_op(tmp_path: Path) -> None:
