@@ -12,9 +12,11 @@ from sunward.cache import JsonCache
 from sunward.models import Place
 from sunward.sources.openmeteo import (
     DAILY_VARIABLES,
+    HOURLY_VARIABLES,
     OpenMeteoClient,
     OpenMeteoConfig,
     OpenMeteoError,
+    hour_sunshine_h,
 )
 
 RUN_EPOCH = 1796644800  # 2026-12-07 12:00 UTC
@@ -22,10 +24,29 @@ DATES = ["2026-12-12", "2026-12-13"]
 Handler = Callable[[httpx.Request], httpx.Response]
 
 
-def location(lat: float, lon: float, **overrides: list[Any]) -> dict[str, Any]:
+def hours(*sunny: tuple[float, float]) -> tuple[list[float], list[float]]:
+    """One day of hourly sunshine seconds and cloud cover: `sunny` from 09:00, overcast else."""
+    sun = [0.0] * 24
+    cloud = [100.0] * 24
+    for i, (s, c) in enumerate(sunny):
+        sun[9 + i], cloud[9 + i] = s, c
+    return sun, cloud
+
+
+def location(
+    lat: float, lon: float, hourly: dict[str, list[Any]] | None = None, **overrides: list[Any]
+) -> dict[str, Any]:
+    # 12.12.: 7 clear hours and half an hour of sun; 13.12.: one hour of sun at 60 % cloud.
+    sun1, cloud1 = hours(*[(3600.0, 0.0)] * 7, (1800.0, 0.0))
+    sun2, cloud2 = hours((3600.0, 60.0), (3600.0, 60.0), (3600.0, 100.0))
+    times = [f"{day}T{h:02d}:00" for day in DATES for h in range(24)]
+    hourly = hourly or {
+        "time": times,
+        "sunshine_duration": sun1 + sun2,
+        "cloud_cover": cloud1 + cloud2,
+    }
     daily: dict[str, list[Any]] = {
         "time": DATES,
-        "sunshine_duration": [27000.0, 3600.0],
         "daylight_duration": [30600.0, 30600.0],
         "temperature_2m_max": [2.0, 1.0],
         "temperature_2m_min": [-5.0, -3.0],
@@ -34,7 +55,13 @@ def location(lat: float, lon: float, **overrides: list[Any]) -> dict[str, Any]:
         "wind_gusts_10m_max": [20.0, 40.0],
     }
     daily.update(overrides)
-    return {"latitude": lat + 0.01, "longitude": lon - 0.01, "elevation": 700, "daily": daily}
+    return {
+        "latitude": lat + 0.01,
+        "longitude": lon - 0.01,
+        "elevation": 700,
+        "daily": daily,
+        "hourly": hourly,
+    }
 
 
 class FakeApi:
@@ -44,6 +71,7 @@ class FakeApi:
         self.failures = failures or []
         self.forecast_calls: list[httpx.Request] = []
         self.override: dict[str, list[Any]] = {}
+        self.hourly: dict[str, list[Any]] | None = None
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
         if request.url.path.endswith("meta.json"):
@@ -53,7 +81,9 @@ class FakeApi:
             return httpx.Response(self.failures.pop(0), json={"error": True, "reason": "x"})
         lats = [float(v) for v in request.url.params["latitude"].split(",")]
         lons = [float(v) for v in request.url.params["longitude"].split(",")]
-        body = [location(a, o, **self.override) for a, o in zip(lats, lons, strict=True)]
+        body = [
+            location(a, o, self.hourly, **self.override) for a, o in zip(lats, lons, strict=True)
+        ]
         return httpx.Response(200, json=body[0] if len(body) == 1 else body)
 
 
@@ -90,8 +120,9 @@ def test_converts_units_and_records_provenance(tmp_path: Path) -> None:
     c, _ = client(FakeApi(), tmp_path)
     forecast = c.daily(places(1))
     assert [r.date.isoformat() for r in forecast.weather] == DATES
-    first = forecast.weather[0]
+    first, second = forecast.weather
     assert first.sunshine_h == 8  # 7.5 h, rounded half up
+    assert second.sunshine_h == 1  # 0.4 h twice at 60 % cloud, nothing under full overcast
     assert first.daylight_h == 8.5
     assert forecast.run.reference_run == dt.datetime(2026, 12, 7, 12, tzinfo=dt.UTC)
     assert forecast.run.model == "best_match"
@@ -106,6 +137,7 @@ def test_batches_requests_and_throttles(tmp_path: Path) -> None:
     assert len(forecast.weather) == 10
     params = api.forecast_calls[0].url.params
     assert params["daily"] == ",".join(DAILY_VARIABLES)
+    assert params["hourly"] == ",".join(HOURLY_VARIABLES)
     assert "models" not in params
     assert sleeps == [2.0, 2.0]  # 2 locations at 60/min before each following batch
 
@@ -140,7 +172,7 @@ def test_client_error_is_not_retried(tmp_path: Path) -> None:
 
 def test_rejects_misaligned_arrays(tmp_path: Path) -> None:
     api = FakeApi()
-    api.override = {"sunshine_duration": [1.0]}
+    api.override = {"daylight_duration": [1.0]}
     with pytest.raises(OpenMeteoError, match="invalid forecast"):
         client(api, tmp_path)[0].daily(places(1))
 
@@ -157,8 +189,38 @@ def test_rejects_wrong_location_count(tmp_path: Path) -> None:
 
 def test_skips_days_with_missing_or_implausible_values(tmp_path: Path) -> None:
     api = FakeApi()
-    api.override = {"sunshine_duration": [None, 3600.0], "precipitation_sum": [0.0, -1.0]}
+    api.override = {"precipitation_sum": [0.0, -1.0]}
+    sun, clear = hours((3600.0, 0.0))
+    cloud: list[float | None] = [*clear]
+    cloud[12] = None  # one missing hour drops the whole day
+    times = [f"{DATES[0]}T{h:02d}:00" for h in range(24)] + [f"{DATES[1]}T00:00"]
+    api.hourly = {"time": times, "sunshine_duration": [*sun, 0.0], "cloud_cover": [*cloud, 0.0]}
     assert client(api, tmp_path)[0].daily(places(1)).weather == []
+
+
+@pytest.mark.parametrize(
+    ("sunshine_s", "cloud_cover", "hours_of_sun"),
+    [
+        (3600, 0, 1.0),  # clear
+        (3600, 100, 0.0),  # low winter sun under full overcast
+        (3600, 60, 0.4),  # capped by the cloud-free sky
+        (900, 20, 0.25),  # radiation is the tighter limit
+        (0, 0, 0.0),  # night
+    ],
+)
+def test_hour_sunshine_is_capped_by_cloud_free_sky(
+    sunshine_s: float, cloud_cover: float, hours_of_sun: float
+) -> None:
+    assert hour_sunshine_h(sunshine_s, cloud_cover) == pytest.approx(hours_of_sun)
+
+
+def test_rejects_out_of_range_hourly_values(tmp_path: Path) -> None:
+    api = FakeApi()
+    sun, cloud = hours((3600.0, 120.0))
+    times = [f"{day}T{h:02d}:00" for day in DATES for h in range(24)]
+    api.hourly = {"time": times, "sunshine_duration": sun + sun, "cloud_cover": cloud + cloud}
+    with pytest.raises(OpenMeteoError, match="invalid forecast"):
+        client(api, tmp_path)[0].daily(places(1))
 
 
 def test_corrupt_cache_entry_is_refetched(tmp_path: Path) -> None:

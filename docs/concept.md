@@ -133,7 +133,7 @@ hundred places, too slow in a client for thousands.
 
 | Need | Source | Notes |
 | --- | --- | --- |
-| Forecast | Open-Meteo `/v1/forecast`, daily | Free for non-commercial use; commercial needs a paid plan. Multi-location requests; limit ~600 location-calls/min |
+| Forecast | Open-Meteo `/v1/forecast`, daily; sunshine from hourly values | Free for non-commercial use; commercial needs a paid plan. Multi-location requests; limit ~600 location-calls/min |
 | Models | Open-Meteo best match (DWD ICON-D2/ICON-EU in the region) | Later: compare models (ICON-D2, MeteoSwiss ICON-CH, ECMWF) |
 | Places | GeoNames `cities500` + curated peaks, filtered by region ([catalogue](architecture.md#place-catalogue)) | CC BY 4.0 |
 | Base map | OpenFreeMap vector tiles | No key |
@@ -158,6 +158,13 @@ API.
 - Forecasts can miss: on 2026-12-07 the model gave Munich 3.0 h of sun while
   it stayed foggy all day; Garmisch 7.5 h matched. Forecast quality must be
   measured, not assumed.
+- Open-Meteo's `sunshine_duration` counts winter hours under full overcast as
+  sunny: with the sun low, a few W/m² of direct radiation pass its 120 W/m²
+  direct-normal threshold. For 2026-12-12 it gave Kitzbühel 5.2 h (ICON) and
+  8.0 h (GFS) at 74–100 % cloud cover. Sunshine is therefore derived per hour
+  ([architecture](architecture.md#sunshine)).
+- Models disagree days ahead: for the same day ICON gave Landeck 6 h of sun,
+  the UK Met Office model 0 h.
 - A 0.2° grid is enough for the colored field; markers need real places.
 
 ## 10. Flights (later)

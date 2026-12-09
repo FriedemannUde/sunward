@@ -104,6 +104,22 @@ about 5 minutes per ingest at the client's throttle. Ingesting on every
 ICON-D2 run (every 3 h) would exceed the daily budget; the whole Alps (about
 13,600 places) would need a paid plan.
 
+### Sunshine
+
+Daily sunshine is the sum of hourly values, each Open-Meteo's
+`sunshine_duration` capped by the cloud-free share of the sky:
+`min(sunshine_duration / 1 h, 1 − cloud_cover)`. An overcast hour has no sun,
+a clear hour as much as the radiation gives.
+
+Open-Meteo derives `sunshine_duration` from direct normal irradiance above
+120 W/m², computed from direct radiation on the horizontal divided by the sine
+of the sun's elevation. With the sun low, as all day in winter, a few W/m²
+under full overcast pass that threshold, so the raw value reports hours of sun
+under a closed cloud deck ([pitfalls](concept.md#9-data-pitfalls)). Cloud
+cover alone would ignore the radiation and count thin high cloud as shade; the
+cap uses both. The two hourly variables keep a request at 8 variables, within
+the 10 that Open-Meteo counts as one call per location.
+
 ### Forecast provenance
 
 Every forecast shows its source model and run time. Open-Meteo's `best_match`

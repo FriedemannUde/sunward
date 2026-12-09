@@ -5,7 +5,7 @@ import logging
 import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
-from typing import Self
+from typing import Annotated, Self
 
 import httpx
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError, model_validator
@@ -16,7 +16,6 @@ from sunward.models import DailyWeather, Forecast, ForecastRun, Place
 log = logging.getLogger(__name__)
 
 DAILY_VARIABLES = (
-    "sunshine_duration",
     "daylight_duration",
     "temperature_2m_max",
     "temperature_2m_min",
@@ -24,6 +23,8 @@ DAILY_VARIABLES = (
     "precipitation_hours",
     "wind_gusts_10m_max",
 )
+# Sunshine is derived per hour (`hour_sunshine_h`), not taken from the daily sum.
+HOURLY_VARIABLES = ("sunshine_duration", "cloud_cover")
 # Open-Meteo snaps coordinates to the model grid; a larger offset means a mismatched response.
 MAX_GRID_OFFSET_DEG = 0.25
 CACHE_NAMESPACE = "openmeteo"
@@ -52,7 +53,6 @@ class _Daily(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
     time: list[dt.date]
-    sunshine_duration: list[float | None]
     daylight_duration: list[float | None]
     temperature_2m_max: list[float | None]
     temperature_2m_min: list[float | None]
@@ -68,12 +68,28 @@ class _Daily(BaseModel):
         return self
 
 
+class _Hourly(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    time: list[dt.datetime]  # local time of the configured timezone
+    sunshine_duration: list[Annotated[float, Field(ge=0, le=3600)] | None]
+    cloud_cover: list[Annotated[float, Field(ge=0, le=100)] | None]
+
+    @model_validator(mode="after")
+    def _aligned(self) -> Self:
+        n = len(self.time)
+        if any(len(getattr(self, v)) != n for v in HOURLY_VARIABLES):
+            raise ValueError("hourly arrays differ in length")
+        return self
+
+
 class _Location(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
     latitude: float = Field(ge=-90, le=90)
     longitude: float = Field(ge=-180, le=180)
     daily: _Daily
+    hourly: _Hourly
 
 
 class _Meta(BaseModel):
@@ -169,6 +185,7 @@ class OpenMeteoClient:
             "latitude": ",".join(f"{p.lat:.4f}" for p in batch),
             "longitude": ",".join(f"{p.lon:.4f}" for p in batch),
             "daily": ",".join(DAILY_VARIABLES),
+            "hourly": ",".join(HOURLY_VARIABLES),
             "timezone": self.config.timezone,
             "forecast_days": str(self.config.forecast_days),
         }
@@ -233,22 +250,50 @@ def _check_alignment(batch: Sequence[Place], locations: list[_Location]) -> None
             raise OpenMeteoError(f"response location does not match place {place.id}")
 
 
+def hour_sunshine_h(sunshine_s: float, cloud_cover_pct: float) -> float:
+    """Sunshine of one hour: Open-Meteo's radiation-based duration, capped by the cloud-free sky.
+
+    Open-Meteo counts an hour as sunny when direct normal irradiance exceeds 120 W/m²,
+    derived from direct radiation on the horizontal divided by the sine of the sun's
+    elevation. With the sun low, as all day in winter, a few W/m² under full overcast
+    pass that threshold and count as a full hour of sun. An hour is at most as sunny as
+    its share of cloud-free sky.
+    """
+    return min(sunshine_s / 3600, 1 - cloud_cover_pct / 100)
+
+
+def _sunshine_by_date(hourly: _Hourly) -> dict[dt.date, float | None]:
+    """Daily sunshine hours; None for a date with any missing hour."""
+    days: dict[dt.date, float | None] = {}
+    for at, sun_s, cloud in zip(
+        hourly.time, hourly.sunshine_duration, hourly.cloud_cover, strict=True
+    ):
+        day = at.date()
+        total = days.get(day, 0.0)
+        if total is None or sun_s is None or cloud is None:
+            days[day] = None
+        else:
+            days[day] = total + hour_sunshine_h(sun_s, cloud)
+    return days
+
+
 def _rows(place: Place, location: _Location) -> list[DailyWeather]:
     d = location.daily
+    sunshine = _sunshine_by_date(location.hourly)
     rows = []
     for i, day in enumerate(d.time):
-        raw = [getattr(d, v)[i] for v in DAILY_VARIABLES]
+        raw = [sunshine.get(day), *(getattr(d, v)[i] for v in DAILY_VARIABLES)]
         values = [v for v in raw if v is not None]
         if len(values) != len(raw):
             log.info("missing values for %s on %s; skipped", place.id, day)
             continue
-        sun_s, daylight_s, tmax, tmin, precip, precip_h, gust = values
+        sun_h, daylight_s, tmax, tmin, precip, precip_h, gust = values
         try:
             rows.append(
                 DailyWeather(
                     place_id=place.id,
                     date=day,
-                    sunshine_h=sun_s / 3600,
+                    sunshine_h=sun_h,
                     daylight_h=daylight_s / 3600,
                     tmax_c=tmax,
                     tmin_c=tmin,
