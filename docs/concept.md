@@ -191,5 +191,8 @@ Each cloud step adds a note in `docs/learning/`.
   Open-Meteo plan or fewer places ([ingest](architecture.md#ingest)).
 - Peaks and lift stations: from GeoNames or a curated list?
 - Cluster similarity thresholds: absolute (2 h) or relative to daylight?
+- Cloud delivery of day data: day endpoints behind CloudFront with caching per
+  origin, or derived values written as static files at ingest with only drive
+  times from the API?
 - Ranking sorts by most sunshine (whole hours) within the drive limit, shorter
   drive first on ties. Should it weigh drive time ("sun per drive time")?

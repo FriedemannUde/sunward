@@ -174,7 +174,8 @@ sunward data init           # check out the `data` branch at data/
 sunward places import       # GeoNames → places.json, commit, push
 sunward ingest              # fetch forecasts, build days, trees, overlays, commit, push
 sunward day sa --from München --max-drive 2h [--json]
-sunward serve               # local API
+sunward serve               # API on localhost:8000 for the web app
+sunward openapi             # OpenAPI schema, source of the web app's types
 ```
 
 Local agents already have a terminal, so there is no MCP server: it would be a
@@ -185,16 +186,31 @@ MCP server over the same core functions is the right boundary.
 ### API
 
 ```text
-GET /v1/days                           dates, model run
-GET /v1/days/{date}/places?bbox=...    daily values
-GET /v1/days/{date}/tree               cluster merge tree
-GET /v1/days/{date}/overlay.png        sunshine field
-GET /v1/travel-times?origin=lat,lon    minutes per place
-GET /v1/days/{date}/summary?origin=... summary text
+GET /v1/text                             German UI text from `sunward.strings`
+GET /v1/origin?query=...                 start location from a name or lat,lon
+GET /v1/days                             dates, model run, ingest
+GET /v1/days/{date}?origin=...           all places: values, sun share and class, note, drive time
+GET /v1/days/{date}/ranking?origin=...   sun per drive time within max_drive_minutes
+GET /v1/days/{date}/tree                 cluster merge tree (planned)
+GET /v1/days/{date}/overlay.png          sunshine field (planned)
+GET /v1/days/{date}/summary?origin=...   summary text (planned)
 ```
 
-Day data is static per ingest and served from S3 and CloudFront; the API
-covers what depends on the start location.
+Every derived value, including the sun class that colors a marker, comes from
+the Python core, so the web app only renders. Responses are gzip-compressed;
+a day with all places is about 120 KB. Day endpoints are pure functions of the
+stored day files and the origin, which keeps them cacheable.
+
+### Web app
+
+`web/` is a Vite app. `npm run dev` serves it on `localhost:5173` and proxies
+`/v1` to `sunward serve`. `npm run api` regenerates `src/api/schema.d.ts` from
+`sunward openapi`; CI fails when the committed types are stale.
+
+The base map is the OpenFreeMap `dark` style (no key). Markers are clustered
+by distance in the client and colored by the mean sun class of their places;
+the similarity merge tree ([concept §6](concept.md#6-clustering)) replaces
+this.
 
 ## Repository and language
 

@@ -25,6 +25,14 @@ def test_sun_share_is_relative_to_daylight_and_capped() -> None:
     assert daily.sun_share(make_weather(sunshine_h=0, daylight_h=0)) == 0.0
 
 
+@pytest.mark.parametrize(
+    ("share", "sun_class"),
+    [(0.0, 0), (0.149, 0), (0.15, 1), (0.399, 1), (0.4, 2), (0.6, 3), (0.799, 3), (0.8, 4), (1, 4)],
+)
+def test_sun_class_bounds_are_inclusive_below(share: float, sun_class: int) -> None:
+    assert daily.sun_class(share) == sun_class
+
+
 def test_stored_precision_rounds_half_away_from_zero() -> None:
     w = make_weather(
         sunshine_h=7.5,

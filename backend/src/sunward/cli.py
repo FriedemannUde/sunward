@@ -1,6 +1,7 @@
 """Command line interface: the interface for humans and local agents."""
 
 import datetime as dt
+import json
 import logging
 import re
 from collections import Counter
@@ -187,6 +188,24 @@ def day(
         typer.echo(ranking.model_dump_json(indent=2))
     else:
         typer.echo(render(ranking, tz))
+
+
+@app.command()
+def serve(
+    port: Annotated[int, typer.Option(min=1, max=65535, help="Local port")] = 8000,
+) -> None:
+    """Serve the API on localhost for the web app."""
+    import uvicorn
+
+    uvicorn.run("sunward.api:app", host="127.0.0.1", port=port)
+
+
+@app.command()
+def openapi() -> None:
+    """Print the API's OpenAPI schema, the source of the web app's TypeScript types."""
+    from sunward.api import app as api
+
+    typer.echo(json.dumps(api.openapi(), indent=2, ensure_ascii=False))
 
 
 def _places() -> tuple[Place, ...]:

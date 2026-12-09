@@ -141,10 +141,13 @@ class Note(Frozen):
     value: float | None = None
 
 
-class RankedPlace(Frozen):
+class RatedPlace(Frozen):
+    """A place's daily values with everything derived from them for one origin."""
+
     place: Place
     weather: DailyWeather
-    sun_share: float = Field(ge=0)
+    sun_share: float = Field(ge=0, le=1)
+    sun_class: int = Field(ge=0, le=4)
     note: Note
     travel: TravelTime
 
@@ -154,4 +157,49 @@ class DayRanking(Frozen):
     run: ForecastRun
     origin: Origin
     max_drive_minutes: int
-    places: list[RankedPlace]
+    places: list[RatedPlace]
+
+
+class DayMap(Frozen):
+    """All places of one date, rated for one origin, as the map shows them."""
+
+    date: dt.date
+    run: ForecastRun
+    origin: Origin
+    daylight_h: Tenth  # median over places: the legend's possible sunshine
+    sun_class_shares: list[float]  # lower share bounds of sun classes 1..4
+    places: list[RatedPlace]
+
+
+class UiText(Frozen):
+    """German user-facing text of the web app; `{name}` marks a value to fill in."""
+
+    locale: str
+    app_title: str
+    origin: str
+    origin_placeholder: str
+    unknown_origin: str
+    max_drive: str
+    hours: str
+    day_title: str
+    sunshine: str
+    sunshine_of: str
+    tmax: str
+    precipitation: str
+    precipitation_none: str
+    gusts: str
+    elevation: str
+    drive: str
+    ranking_title: str
+    ranking_columns: str
+    no_places: str
+    best_within_reach: str
+    legend: str
+    cluster_places: str
+    cluster_sunshine: str
+    cluster_tmax: str
+    cluster_zoom: str
+    travel_estimate: str
+    source: str
+    attribution: str
+    notes: dict[NoteKind, str]
