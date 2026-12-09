@@ -226,7 +226,7 @@
             "title": "Date"
           },
           "sunshine_h": {
-            "type": "integer",
+            "type": "number",
             "maximum": 24.0,
             "minimum": 0.0,
             "title": "Sunshine H"

@@ -174,7 +174,11 @@ export function MapView({ day, selectedId, onSelect, format }: Props) {
         source: SOURCE,
         filter: single,
         layout: {
-          "text-field": ["to-string", ["get", "sun"]],
+          "text-field": [
+            "number-format",
+            ["get", "sun"],
+            { locale: format.text.locale, "min-fraction-digits": 1, "max-fraction-digits": 1 },
+          ],
           "text-font": FONT_BOLD,
           "text-size": 13,
           "text-allow-overlap": true,
@@ -228,7 +232,10 @@ export function MapView({ day, selectedId, onSelect, format }: Props) {
           .setHTML(
             [
               `<strong>${fill(text.cluster_places, { count: p.point_count })}</strong>`,
-              fill(text.cluster_sunshine, { min: p.sun_min, max: p.sun_max }),
+              fill(text.cluster_sunshine, {
+                min: latest.current.format.number(p.sun_min),
+                max: latest.current.format.number(p.sun_max),
+              }),
               fill(text.cluster_tmax, { min: p.tmax_min, max: p.tmax_max }),
               `<small>${text.cluster_zoom}</small>`,
             ].join("<br>"),

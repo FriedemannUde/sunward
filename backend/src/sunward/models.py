@@ -71,7 +71,7 @@ class ForecastRun(Frozen):
 class DailyWeather(Frozen):
     place_id: str
     date: dt.date
-    sunshine_h: Whole = Field(ge=0, le=24)
+    sunshine_h: Tenth = Field(ge=0, le=24)
     daylight_h: Tenth = Field(ge=0, le=24)  # legend and share denominator
     tmax_c: Whole
     tmin_c: Whole

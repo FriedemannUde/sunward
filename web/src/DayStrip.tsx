@@ -19,7 +19,7 @@ export function DayStrip({ format, week, selected, onSelect }: Props) {
           <span className="strip-text">
             <strong>{format.date(date, { weekday: "short", day: "numeric" })}</strong>
             <small>
-              {best ? fill(format.text.best_within_reach, { sunshine: best.weather.sunshine_h }) : "–"}
+              {best ? fill(format.text.best_within_reach, { sunshine: format.number(best.weather.sunshine_h) }) : "–"}
             </small>
           </span>
           <span className="strip-bar">

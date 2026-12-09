@@ -17,7 +17,7 @@ def rate(entry: PlaceDay, origin: Origin) -> RatedPlace:
 
 
 def rank_day(day: Day, origin: Origin, max_drive_minutes: int) -> DayRanking:
-    """Most sunshine first (whole hours); shorter drive breaks ties."""
+    """Most sunshine first (to 0.1 h, as stored); shorter drive breaks ties."""
     rated = (rate(entry, origin) for entry in day.places)
     ranked = [r for r in rated if r.travel.minutes <= max_drive_minutes]
     ranked.sort(key=lambda r: (-r.weather.sunshine_h, r.travel.minutes, r.place.name))

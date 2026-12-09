@@ -121,8 +121,8 @@ def test_converts_units_and_records_provenance(tmp_path: Path) -> None:
     forecast = c.daily(places(1))
     assert [r.date.isoformat() for r in forecast.weather] == DATES
     first, second = forecast.weather
-    assert first.sunshine_h == 8  # 7.5 h, rounded half up
-    assert second.sunshine_h == 1  # 0.4 h twice at 60 % cloud, nothing under full overcast
+    assert first.sunshine_h == 7.5
+    assert second.sunshine_h == 0.8  # 0.4 h twice at 60 % cloud, nothing under full overcast
     assert first.daylight_h == 8.5
     assert forecast.run.reference_run == dt.datetime(2026, 12, 7, 12, tzinfo=dt.UTC)
     assert forecast.run.model == "best_match"

@@ -50,7 +50,7 @@ export function Panel(props: Props) {
                   <span className="bar" style={{ width: `${r.sun_share * 100}%`, background: sunColor(r.sun_share) }} />
                 </span>
                 <span className="muted">≈ {format.duration(r.travel.minutes)}</span>
-                <span className="sun">{r.weather.sunshine_h} h</span>
+                <span className="sun">{format.number(r.weather.sunshine_h)} h</span>
                 <span>{r.weather.tmax_c}°</span>
               </button>
             </li>
@@ -118,7 +118,7 @@ function PlaceCard({ format, rated, onClose }: { format: Formatter; rated: Rated
         <div>
           <dt>{text.sunshine}</dt>
           <dd>
-            <strong className="sun">{weather.sunshine_h} h</strong>{" "}
+            <strong className="sun">{format.number(weather.sunshine_h)} h</strong>{" "}
             <small>{fill(text.sunshine_of, { daylight: format.number(weather.daylight_h) })}</small>
           </dd>
         </div>

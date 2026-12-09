@@ -100,9 +100,9 @@ ClusterTree  date, nodes[] (id, children, centroid, count, sun_mean/min/max,
 ```
 
 Stored precision (rounded half away from zero in the models): whole numbers for
-sunshine, temperatures, gusts, precipitation hours and elevation; 0.1 for
-daylight (legend, share denominator) and precipitation (1 mm threshold);
-4 decimals (~11 m) for coordinates.
+temperatures, gusts, precipitation hours and elevation; 0.1 for sunshine (shown
+as cluster means, so places match), daylight (legend, share denominator) and
+precipitation (1 mm threshold); 4 decimals (~11 m) for coordinates.
 
 ## 6. Clustering
 
@@ -202,5 +202,5 @@ Each cloud step adds a note in `docs/learning/`.
 - Cloud delivery of day data: day endpoints behind CloudFront with caching per
   origin, or derived values written as static files at ingest with only drive
   times from the API?
-- Ranking sorts by most sunshine (whole hours) within the drive limit, shorter
+- Ranking sorts by most sunshine (to 0.1 h) within the drive limit, shorter
   drive first on ties. Should it weigh drive time ("sun per drive time")?
