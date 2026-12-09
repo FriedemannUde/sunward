@@ -288,24 +288,17 @@ h3,
   text-transform: uppercase;
 }
 
-.legend-steps {
-  display: flex;
-  gap: 4px;
-  margin-top: 8px;
-}
-
-.legend-steps div {
-  display: grid;
-  gap: 4px;
-}
-
-.legend-steps span {
-  width: 52px;
-  height: 7px;
+.legend-ramp {
+  width: 260px;
+  height: 8px;
+  margin-top: 10px;
   border-radius: 4px;
 }
 
-.legend-steps small {
+.legend-ticks {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 6px;
   color: var(--muted);
 }
 

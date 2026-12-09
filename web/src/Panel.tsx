@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { DayMap, DayRanking, RatedPlace } from "./api/client";
 import { fill, type Formatter } from "./text";
-import { SUN_COLORS } from "./theme";
+import { sunColor } from "./theme";
 
 const DRIVE_HOURS = [1, 2, 3, 4];
 
@@ -47,7 +47,7 @@ export function Panel(props: Props) {
                 <span className="rank">{i + 1}</span>
                 <span className="name">
                   {r.place.name}
-                  <span className="bar" style={{ width: `${r.sun_share * 100}%`, background: SUN_COLORS[r.sun_class] }} />
+                  <span className="bar" style={{ width: `${r.sun_share * 100}%`, background: sunColor(r.sun_share) }} />
                 </span>
                 <span className="muted">≈ {format.duration(r.travel.minutes)}</span>
                 <span className="sun">{r.weather.sunshine_h} h</span>

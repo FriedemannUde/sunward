@@ -205,14 +205,14 @@ MCP server over the same core functions is the right boundary.
 GET /v1/text                             German UI text from `sunward.strings`
 GET /v1/origin?query=...                 start location from a name or lat,lon
 GET /v1/days                             dates, model run, ingest
-GET /v1/days/{date}?origin=...           all places: values, sun share and class, note, drive time
+GET /v1/days/{date}?origin=...           all places: values, sun share, note, drive time
 GET /v1/days/{date}/ranking?origin=...   sun per drive time within max_drive_minutes
 GET /v1/days/{date}/tree                 cluster merge tree (planned)
 GET /v1/days/{date}/overlay.png          sunshine field (planned)
 GET /v1/days/{date}/summary?origin=...   summary text (planned)
 ```
 
-Every derived value, including the sun class that colors a marker, comes from
+Every derived value, including the sun share that colors a marker, comes from
 the Python core, so the web app only renders. Responses are gzip-compressed;
 a day with all places is about 120 KB. Day endpoints are pure functions of the
 stored day files and the origin, which keeps them cacheable.
@@ -224,7 +224,7 @@ stored day files and the origin, which keeps them cacheable.
 `sunward openapi`; CI fails when the committed types are stale.
 
 The base map is the OpenFreeMap `dark` style (no key). Markers are clustered
-by distance in the client and colored by the mean sun class of their places;
+by distance in the client and colored by the mean sun share of their places;
 the similarity merge tree ([concept §6](concept.md#6-clustering)) replaces
 this.
 

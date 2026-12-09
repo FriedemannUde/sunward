@@ -1,6 +1,6 @@
 import type { RatedPlace } from "./api/client";
 import { fill, type Formatter } from "./text";
-import { SUN_COLORS } from "./theme";
+import { sunColor } from "./theme";
 
 export type DayBest = { date: string; best: RatedPlace | undefined };
 
@@ -26,7 +26,7 @@ export function DayStrip({ format, week, selected, onSelect }: Props) {
             <span
               style={{
                 height: `${(best?.sun_share ?? 0) * 100}%`,
-                background: SUN_COLORS[best?.sun_class ?? 0],
+                background: sunColor(best?.sun_share ?? 0),
               }}
             />
           </span>

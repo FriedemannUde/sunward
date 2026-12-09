@@ -321,13 +321,6 @@
             "type": "number",
             "title": "Daylight H"
           },
-          "sun_class_shares": {
-            "items": {
-              "type": "number"
-            },
-            "type": "array",
-            "title": "Sun Class Shares"
-          },
           "places": {
             "items": {
               "$ref": "#/components/schemas/RatedPlace"
@@ -343,7 +336,6 @@
           "run",
           "origin",
           "daylight_h",
-          "sun_class_shares",
           "places"
         ],
         "title": "DayMap",
@@ -636,12 +628,6 @@
             "minimum": 0.0,
             "title": "Sun Share"
           },
-          "sun_class": {
-            "type": "integer",
-            "maximum": 4.0,
-            "minimum": 0.0,
-            "title": "Sun Class"
-          },
           "note": {
             "$ref": "#/components/schemas/Note"
           },
@@ -655,7 +641,6 @@
           "place",
           "weather",
           "sun_share",
-          "sun_class",
           "note",
           "travel"
         ],

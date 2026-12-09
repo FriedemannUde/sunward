@@ -7,12 +7,10 @@ from sunward.models import Day, DayMap, DayRanking, Origin, PlaceDay, RatedPlace
 
 
 def rate(entry: PlaceDay, origin: Origin) -> RatedPlace:
-    share = daily.sun_share(entry.weather)
     return RatedPlace(
         place=entry.place,
         weather=entry.weather,
-        sun_share=share,
-        sun_class=daily.sun_class(share),
+        sun_share=daily.sun_share(entry.weather),
         note=daily.note(entry.weather),
         travel=travel.estimate(origin, entry.place),
     )
@@ -39,6 +37,5 @@ def map_day(day: Day, origin: Origin) -> DayMap:
         run=day.run,
         origin=origin,
         daylight_h=statistics.median(daylight) if daylight else 0.0,
-        sun_class_shares=list(daily.SUN_CLASS_SHARES),
         places=[rate(entry, origin) for entry in day.places],
     )

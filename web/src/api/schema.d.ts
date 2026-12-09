@@ -144,8 +144,6 @@ export interface components {
             origin: components["schemas"]["Origin"];
             /** Daylight H */
             daylight_h: number;
-            /** Sun Class Shares */
-            sun_class_shares: number[];
             /** Places */
             places: components["schemas"]["RatedPlace"][];
         };
@@ -266,8 +264,6 @@ export interface components {
             weather: components["schemas"]["DailyWeather"];
             /** Sun Share */
             sun_share: number;
-            /** Sun Class */
-            sun_class: number;
             note: components["schemas"]["Note"];
             travel: components["schemas"]["TravelTime"];
         };

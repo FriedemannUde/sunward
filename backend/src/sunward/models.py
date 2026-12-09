@@ -147,7 +147,6 @@ class RatedPlace(Frozen):
     place: Place
     weather: DailyWeather
     sun_share: float = Field(ge=0, le=1)
-    sun_class: int = Field(ge=0, le=4)
     note: Note
     travel: TravelTime
 
@@ -167,7 +166,6 @@ class DayMap(Frozen):
     run: ForecastRun
     origin: Origin
     daylight_h: Tenth  # median over places: the legend's possible sunshine
-    sun_class_shares: list[float]  # lower share bounds of sun classes 1..4
     places: list[RatedPlace]
 
 

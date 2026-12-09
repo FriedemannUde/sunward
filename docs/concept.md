@@ -69,10 +69,11 @@ single amber accent, Inter + Space Grotesk.
   hover** (tap on mobile); always-visible cluster labels clutter the map.
 - **Zoom:** trackpad pinch, mouse wheel, double click, +/− buttons; clicking a
   cluster zooms into it. Use the map library's native gestures.
-- **Color scale:** five steps by *share of possible sunshine*
-  (`sunshine_duration / daylight_duration`): <15 %, <40 %, <60 %, <80 %, ≥80 %.
-  The legend shows the hours for the selected day (December ≈ 8.5 h possible
-  at 47.5° N, June ≈ 15 h).
+- **Color scale:** a continuous ramp by *share of possible sunshine*
+  (`sunshine_duration / daylight_duration`), from slate (0 %) through grey and
+  amber to light yellow (100 %). Similar values look alike; steps would make
+  3 h and 4 h look like night and day. The legend shows the hours for the
+  selected day (December ≈ 8.5 h possible at 47.5° N, June ≈ 15 h).
 - **Note per place**, derived in this order: precipitation ≥ 1 mm → "Regen /
   Schnee x mm"; gusts ≥ 60 km/h → "Böen x km/h"; sun ≥ 70 % → "sonnig";
   sun < 1 h → "trüb"; else "wechselhaft". Never derived from the daily weather

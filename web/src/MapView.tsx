@@ -15,7 +15,7 @@ import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import { useEffect, useRef } from "react";
 import type { DayMap } from "./api/client";
 import { fill, type Formatter } from "./text";
-import { ACCENT, SUN_COLORS, SUN_TEXT, SURFACE } from "./theme";
+import { ACCENT, DARK_TEXT, DARK_TEXT_FROM, LIGHT_TEXT, SUN_RAMP, SURFACE } from "./theme";
 
 const STYLE = "https://tiles.openfreemap.org/styles/dark";
 const REGION: [[number, number], [number, number]] = [
@@ -36,15 +36,21 @@ type Props = {
   format: Formatter;
 };
 
-function byClass(cls: ExpressionSpecification, colors: string[]): ExpressionSpecification {
-  return ["match", cls, 0, colors[0], 1, colors[1], 2, colors[2], 3, colors[3], colors[4]];
+function sunFill(share: ExpressionSpecification): ExpressionSpecification {
+  return ["interpolate", ["linear"], share, ...SUN_RAMP.flat()] as ExpressionSpecification;
 }
 
+function sunText(share: ExpressionSpecification): ExpressionSpecification {
+  return ["step", share, LIGHT_TEXT, DARK_TEXT_FROM, DARK_TEXT];
+}
+
+const PLACE_SHARE: ExpressionSpecification = ["get", "share"];
 // Interim distance clustering until the server-side merge tree exists; a cluster is
-// colored by the mean sun class of its places.
-const CLUSTER_CLASS: ExpressionSpecification = [
-  "round",
-  ["/", ["get", "cls_sum"], ["get", "point_count"]],
+// colored by the mean sunshine share of its places.
+const CLUSTER_SHARE: ExpressionSpecification = [
+  "/",
+  ["get", "share_sum"],
+  ["get", "point_count"],
 ];
 
 function toGeoJson(day: DayMap, format: Formatter): FeatureCollection<Point> {
@@ -57,7 +63,7 @@ function toGeoJson(day: DayMap, format: Formatter): FeatureCollection<Point> {
         id: rated.place.id,
         name: rated.place.name,
         sun: rated.weather.sunshine_h,
-        cls: rated.sun_class,
+        share: rated.sun_share,
         tmax: rated.weather.tmax_c,
         detail: `${rated.weather.tmax_c}° · ${format.note(rated)}`,
       },
@@ -96,7 +102,7 @@ export function MapView({ day, selectedId, onSelect, format }: Props) {
         clusterRadius: 60,
         clusterMaxZoom: 11,
         clusterProperties: {
-          cls_sum: ["+", ["get", "cls"]],
+          share_sum: ["+", ["get", "share"]],
           sun_sum: ["+", ["get", "sun"]],
           sun_min: ["min", ["get", "sun"]],
           sun_max: ["max", ["get", "sun"]],
@@ -113,7 +119,7 @@ export function MapView({ day, selectedId, onSelect, format }: Props) {
         source: SOURCE,
         filter: clustered,
         paint: {
-          "circle-color": byClass(CLUSTER_CLASS, SUN_COLORS),
+          "circle-color": sunFill(CLUSTER_SHARE),
           "circle-radius": 17,
           "circle-stroke-color": SURFACE,
           "circle-stroke-width": 2,
@@ -134,7 +140,7 @@ export function MapView({ day, selectedId, onSelect, format }: Props) {
           "text-size": 13,
           "text-allow-overlap": true,
         },
-        paint: { "text-color": byClass(CLUSTER_CLASS, SUN_TEXT) },
+        paint: { "text-color": sunText(CLUSTER_SHARE) },
       });
       m.addLayer({
         id: "cluster-counts",
@@ -156,7 +162,7 @@ export function MapView({ day, selectedId, onSelect, format }: Props) {
         source: SOURCE,
         filter: single,
         paint: {
-          "circle-color": byClass(["get", "cls"], SUN_COLORS),
+          "circle-color": sunFill(PLACE_SHARE),
           "circle-radius": 15,
           "circle-stroke-color": SURFACE,
           "circle-stroke-width": 2,
@@ -173,7 +179,7 @@ export function MapView({ day, selectedId, onSelect, format }: Props) {
           "text-size": 13,
           "text-allow-overlap": true,
         },
-        paint: { "text-color": byClass(["get", "cls"], SUN_TEXT) },
+        paint: { "text-color": sunText(PLACE_SHARE) },
       });
       m.addLayer({
         id: "place-labels",
