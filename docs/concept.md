@@ -182,7 +182,8 @@ APIs and deep links only, no scraping) are in
    clustering tree with tests, CLI `day` ranking. Docker locally.
 2. **Phase 2 – Map + first cloud step.** Web app with MapLibre (layers, markers,
    hover details, gestures, day strip). AWS account bootstrap, Terraform base,
-   web app on S3 + CloudFront.
+   web app on S3 + CloudFront. Status: the web app runs locally against
+   `sunward serve`; the cloud step is open.
 3. **Phase 3 – Backend in the cloud.** Scheduled ingest Lambda → S3, API Lambda,
    GitHub Actions deploy via OIDC, logs and alarm. Use on the phone via the
    real URL.

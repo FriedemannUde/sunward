@@ -25,7 +25,7 @@ uv run sunward places import                          # GeoNames → places.json
 uv run sunward ingest                                 # Open-Meteo → day files, commit, push (~5 min)
 uv run sunward day sa --from München --max-drive 2h   # add --json for agents
 uv run pytest && uv run ruff check . && uv run mypy src tests
-uv run sunward serve                                  # API for the web app
+uv run sunward serve                                  # API, docs at http://127.0.0.1:8000/docs
 ```
 
 In a second terminal:
