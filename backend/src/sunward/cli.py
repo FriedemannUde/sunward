@@ -1,9 +1,11 @@
 """Command line interface: the interface for humans and local agents."""
 
+import csv
 import datetime as dt
 import json
 import logging
 import re
+import sys
 from collections import Counter
 from pathlib import Path
 from typing import Annotated
@@ -13,8 +15,8 @@ import typer
 
 from sunward import config, http, strings
 from sunward.cache import JsonCache
-from sunward.models import DayRanking, IngestSummary, Place
-from sunward.places import curated_peaks, resolve_origin
+from sunward.models import DayRanking, IngestSummary, Place, PlaceKind
+from sunward.places import curated_places, resolve_origin
 from sunward.ranking import rank_day
 from sunward.sources import geonames
 from sunward.sources.openmeteo import OpenMeteoClient, OpenMeteoConfig, OpenMeteoError
@@ -107,7 +109,7 @@ def import_places(
         int, typer.Option(min=0, help="Minimum population of a town")
     ] = config.MIN_POPULATION,
 ) -> None:
-    """Import towns in the region from GeoNames, add curated peaks, commit and push the ledger."""
+    """Import towns in the region from GeoNames, add curated places, commit and push the ledger."""
     try:
         with http.client("geonames", config.audit_log()) as client:
             towns = geonames.import_places(
@@ -115,13 +117,53 @@ def import_places(
             )
     except geonames.GeoNamesError as e:
         raise _fail(f"GeoNames import failed: {e}") from None
-    places = [*towns, *curated_peaks()]
+    places = [*towns, *curated_places()]
     data_dir = config.data_dir()
     path = write_places(data_dir, places)
     countries = Counter(p.country_code for p in places)
     summary = ", ".join(f"{c} {n}" for c, n in sorted(countries.items(), key=lambda i: str(i[0])))
     status = _record(data_dir, f"Import places: {len(places)} ({summary})")
     typer.echo(f"{len(places)} places ({summary}) -> {path}{status}")
+
+
+@places_app.command("candidates")
+def place_candidates(
+    kind: Annotated[
+        PlaceKind, typer.Option(help="peak: GeoNames peaks and mountains; town: any size")
+    ] = PlaceKind.PEAK,
+    min_elevation: Annotated[int, typer.Option(min=0, help="Minimum elevation in m")] = 1000,
+) -> None:
+    """List places in the region the catalogue could add, as CSV, highest first."""
+    if kind is PlaceKind.STATION:
+        raise _fail("candidates exist for peak and town")
+    try:
+        with http.client("geonames", config.audit_log()) as client:
+            found = geonames.find_candidates(
+                client, config.cache_dir(), config.REGION, kind, min_elevation
+            )
+    except geonames.GeoNamesError as e:
+        raise _fail(f"GeoNames download failed: {e}") from None
+    catalogue = _places()
+    ids, names = {p.id for p in catalogue}, {p.name for p in catalogue}
+    out = csv.writer(sys.stdout, lineterminator="\n")
+    out.writerow(
+        ["name", "elevation_m", "population", "country", "lat", "lon", "in_catalogue", "geonames"]
+    )
+    for p in found:
+        gid = p.source_id.removeprefix("geonames:")
+        out.writerow(
+            [
+                p.name,
+                p.elevation_m,
+                p.population if p.population is not None else "",
+                p.country_code or "",
+                p.lat,
+                p.lon,
+                "yes" if p.id in ids or p.name in names else "",
+                f"https://www.geonames.org/{gid}",
+            ]
+        )
+    typer.echo(f"{len(found)} {kind} candidates at or above {min_elevation} m", err=True)
 
 
 @app.command()

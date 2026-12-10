@@ -1,8 +1,8 @@
 """GeoNames place import (CC BY 4.0).
 
-Downloads `cities500` and per-country alternate names once, keeps them for
-`MAX_AGE`, and turns populated places within the region into `Place`s with
-their preferred German name.
+Downloads `cities500`, per-country dumps and alternate names once, keeps them
+for `MAX_AGE`, and turns places within the region into `Place`s with their
+preferred German name.
 """
 
 import datetime as dt
@@ -40,6 +40,8 @@ POPULATED_CODES = frozenset(
         "PPLS",
     }
 )
+# Peaks and mountains (feature class T).
+PEAK_CODES = frozenset({"PK", "MT"})
 _CITY_COLUMNS = 19
 _NO_DEM = -9999
 
@@ -58,6 +60,38 @@ def import_places(
 ) -> list[Place]:
     cities = _download(http, f"{BASE_URL}/cities500.zip", cache_dir / "cities500.zip", now())
     places = parse_cities(_lines(cities, "cities500.txt"), region, min_population)
+    return _in_german(http, cache_dir, places, now)
+
+
+def find_candidates(
+    http: httpx.Client,
+    cache_dir: Path,
+    region: Region,
+    kind: PlaceKind,
+    min_elevation_m: int,
+    *,
+    now: Callable[[], dt.datetime] = lambda: dt.datetime.now(dt.UTC),
+) -> list[Place]:
+    """Peaks, or towns of any size, at or above an elevation, from the country dumps.
+
+    The countries are those `cities500` has in the region. Highest first.
+    """
+    cities = _download(http, f"{BASE_URL}/cities500.zip", cache_dir / "cities500.zip", now())
+    in_region = parse_cities(_lines(cities, "cities500.txt"), region, 0)
+    codes = PEAK_CODES if kind is PlaceKind.PEAK else POPULATED_CODES
+    places: list[Place] = []
+    for country in sorted({p.country_code for p in in_region if p.country_code}):
+        dump = _download(
+            http, f"{BASE_URL}/{country}.zip", cache_dir / f"geonames-{country}.zip", now()
+        )
+        places += parse_places(_lines(dump, f"{country}.txt"), region, codes, kind, min_elevation_m)
+    places.sort(key=lambda p: (-(p.elevation_m or 0), p.name))
+    return _in_german(http, cache_dir, places, now)
+
+
+def _in_german(
+    http: httpx.Client, cache_dir: Path, places: list[Place], now: Callable[[], dt.datetime]
+) -> list[Place]:
     current = {_geoname_id(p): p.name for p in places}
     german: dict[int, str] = {}
     for country in sorted({p.country_code for p in places if p.country_code}):
@@ -79,7 +113,43 @@ def _geoname_id(place: Place) -> int:
 
 
 def parse_cities(lines: Iterable[str], region: Region, min_population: int) -> list[Place]:
-    """Rows of the GeoNames `geoname` table; malformed rows are skipped."""
+    """Populated places with at least `min_population` inhabitants."""
+    return _parse(
+        lines,
+        region,
+        PlaceKind.TOWN,
+        lambda code, population, _: code in POPULATED_CODES and population >= min_population,
+    )
+
+
+def parse_places(
+    lines: Iterable[str],
+    region: Region,
+    codes: frozenset[str],
+    kind: PlaceKind,
+    min_elevation_m: int,
+) -> list[Place]:
+    """Places with one of the feature codes at or above an elevation, whatever the population."""
+    return _parse(
+        lines,
+        region,
+        kind,
+        lambda code, _, elevation: (
+            code in codes and elevation is not None and elevation >= min_elevation_m
+        ),
+    )
+
+
+def _parse(
+    lines: Iterable[str],
+    region: Region,
+    kind: PlaceKind,
+    keep: Callable[[str, int, float | None], bool],
+) -> list[Place]:
+    """Rows of the GeoNames `geoname` table; malformed rows are skipped.
+
+    Elevation is the surveyed one, else the terrain model's (coarse on peaks).
+    """
     places, skipped = [], 0
     for line in lines:
         cols = line.rstrip("\n").split("\t")
@@ -94,9 +164,7 @@ def parse_cities(lines: Iterable[str], region: Region, min_population: int) -> l
         except ValueError:
             skipped += 1
             continue
-        if cols[7] not in POPULATED_CODES or population < min_population:
-            continue
-        if not region.contains(lat, lon):
+        if not keep(cols[7], population, elevation) or not region.contains(lat, lon):
             continue
         try:
             places.append(
@@ -106,8 +174,8 @@ def parse_cities(lines: Iterable[str], region: Region, min_population: int) -> l
                     lat=lat,
                     lon=lon,
                     elevation_m=elevation,
-                    kind=PlaceKind.TOWN,
-                    population=population,
+                    kind=kind,
+                    population=None if kind is PlaceKind.PEAK else population,
                     country_code=cols[8],
                     source_id=f"geonames:{gid}",
                 )

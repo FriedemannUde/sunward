@@ -1,9 +1,9 @@
 import pytest
 from conftest import make_day, make_place, make_weather
 
-from sunward import travel
+from sunward import config, travel
 from sunward.models import Origin, Place
-from sunward.places import curated_peaks, resolve_origin
+from sunward.places import curated_places, resolve_origin
 from sunward.ranking import rank_day
 
 MUNICH = Origin(id="muenchen", name="München", lat=48.137, lon=11.575)
@@ -16,11 +16,17 @@ def catalogue() -> tuple[Place, ...]:
     munich = make_place("gn-2", 48.137, 11.575).model_copy(
         update={"name": "München", "population": 1_500_000}
     )
-    return (munich_district, munich, *curated_peaks())
+    return (munich_district, munich, *curated_places())
 
 
-def test_curated_peaks_load() -> None:
-    assert any(p.name == "Zugspitze" and p.kind == "peak" for p in curated_peaks())
+def test_curated_places_load() -> None:
+    assert any(p.name == "Zugspitze" and p.kind == "peak" for p in curated_places())
+
+
+def test_curated_places_are_unique_and_in_region() -> None:
+    places = curated_places()
+    assert len({p.id for p in places}) == len(places)
+    assert all(config.REGION.contains(p.lat, p.lon) for p in places)
 
 
 def test_name_lookup_prefers_most_populous() -> None:

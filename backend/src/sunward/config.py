@@ -18,7 +18,7 @@ class Region:
 
 # Northern Alps and foreland around Munich.
 REGION = Region(west=8.9, south=46.75, east=13.9, north=48.85)
-# Place density: ~2,400 places, four ingests a day fit the Open-Meteo free tier.
+# Place density: ~2,450 places, three ingests a day fit the Open-Meteo free tier.
 MIN_POPULATION = 500
 
 

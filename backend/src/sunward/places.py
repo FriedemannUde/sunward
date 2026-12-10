@@ -1,4 +1,4 @@
-"""Place lookup and the bundled curated peaks; the catalogue itself lives in the store."""
+"""Place lookup and the bundled curated places; the catalogue itself lives in the store."""
 
 import re
 from importlib.resources import files
@@ -11,8 +11,8 @@ _PLACES = TypeAdapter(list[Place])
 _COORDINATES = re.compile(r"^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$")
 
 
-def curated_peaks() -> list[Place]:
-    return _PLACES.validate_json(files("sunward").joinpath("data/peaks.json").read_bytes())
+def curated_places() -> list[Place]:
+    return _PLACES.validate_json(files("sunward").joinpath("data/curated.json").read_bytes())
 
 
 def find_place(places: tuple[Place, ...], query: str) -> Place | None:

@@ -7,7 +7,16 @@ import httpx
 import pytest
 
 from sunward.config import Region
-from sunward.sources.geonames import GeoNamesError, german_names, import_places, parse_cities
+from sunward.models import PlaceKind
+from sunward.sources.geonames import (
+    PEAK_CODES,
+    GeoNamesError,
+    find_candidates,
+    german_names,
+    import_places,
+    parse_cities,
+    parse_places,
+)
 
 REGION = Region(west=10.0, south=47.0, east=12.0, north=48.5)
 
@@ -49,6 +58,23 @@ def test_parse_cities_filters_region_code_and_population() -> None:
     assert (first.id, first.source_id, first.country_code) == ("gn-1", "geonames:1", "DE")
     assert first.elevation_m == 708
     assert places[1].elevation_m is None
+
+
+def test_parse_places_filters_code_and_elevation_not_population() -> None:
+    lines = [
+        city(1, "Zugspitze", code="PK", population=0, elevation="2962"),
+        city(2, "Wank", code="MT", population=0, elevation="", dem="1780"),
+        city(3, "Hügel", code="PK", population=0, elevation="900"),
+        city(4, "Kühtai", code="PPL", population=39, elevation="2017"),
+        city(5, "Ohne Höhe", code="PK", population=0, dem="-9999"),
+        city(6, "Ortler", code="PK", population=0, elevation="3905", lat=46.5),
+    ]
+    peaks = parse_places(lines, REGION, PEAK_CODES, PlaceKind.PEAK, 1000)
+    assert [(p.name, p.elevation_m, p.population) for p in peaks] == [
+        ("Zugspitze", 2962, None),
+        ("Wank", 1780, None),
+    ]
+    assert all(p.kind is PlaceKind.PEAK for p in peaks)
 
 
 def test_german_names_rules() -> None:
@@ -118,3 +144,26 @@ def test_non_zip_download_fails(tmp_path: Path) -> None:
     http = httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(200, text="<html>")))
     with pytest.raises(GeoNamesError, match="zip"):
         import_places(http, tmp_path, REGION, 1000)
+
+
+def test_candidates_read_country_dumps_highest_first(tmp_path: Path) -> None:
+    def api(request: httpx.Request) -> httpx.Response:
+        path = request.url.path
+        if path.endswith("cities500.zip"):
+            body = zip_bytes("cities500.txt", city(1, "Innsbruck", country="AT"))
+        elif path.endswith("alternatenames/AT.zip"):
+            body = zip_bytes("AT.txt", alt(11, "Kühtai", flags="1\t\t\t"))
+        elif path.endswith("/AT.zip"):
+            body = zip_bytes(
+                "AT.txt",
+                city(10, "Obergurgl", population=0, elevation="1907", country="AT")
+                + city(11, "Kuehtai", population=39, elevation="2017", country="AT")
+                + city(12, "Silz", population=2600, elevation="654", country="AT"),
+            )
+        else:
+            return httpx.Response(404)
+        return httpx.Response(200, content=body)
+
+    http = httpx.Client(transport=httpx.MockTransport(api))
+    towns = find_candidates(http, tmp_path, REGION, PlaceKind.TOWN, 1000)
+    assert [(p.name, p.population) for p in towns] == [("Kühtai", 39), ("Obergurgl", 0)]
