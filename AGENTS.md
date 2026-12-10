@@ -68,6 +68,12 @@ history holds the path; docs, code and comments hold the current state.
 - Make every external request through `sunward.http.client`, so it lands in
   the [audit log](docs/architecture.md#audit-log). Fetch data through the CLI,
   not ad-hoc `curl` or scripts.
+- Install dependencies only into the project: Python packages with `uv` into
+  `backend/.venv` (declared in `backend/pyproject.toml`), web packages with
+  `npm install` into `web/node_modules` (declared in `web/package.json`).
+  Never install software globally (Homebrew, `sudo`, `pip --user`, `npm -g`);
+  prefer a package that bundles a needed binary. If a system tool such as
+  Terraform is missing, name it and leave its installation to the user.
 - No MCP servers for local work; agents use the
   [project CLI](docs/architecture.md#cli).
 - Infrastructure changes go through Terraform. No manual changes in the AWS
