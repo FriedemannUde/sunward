@@ -13,8 +13,9 @@ weather.
 
 ## Status
 
-Phase 1 of the [concept](docs/concept.md#11-phases): Python core with
-Open-Meteo client and CLI. How it is built: [architecture](docs/architecture.md).
+Phase 2 of the [concept](docs/concept.md#11-phases): Python core with
+Open-Meteo client and CLI, and a local web app with the map. How it is built:
+[architecture](docs/architecture.md).
 
 ```sh
 cd backend
@@ -24,6 +25,15 @@ uv run sunward places import                          # GeoNames → places.json
 uv run sunward ingest                                 # Open-Meteo → day files, commit, push (~5 min)
 uv run sunward day sa --from München --max-drive 2h   # add --json for agents
 uv run pytest && uv run ruff check . && uv run mypy src tests
+uv run sunward serve                                  # API, docs at http://127.0.0.1:8000/docs
+```
+
+In a second terminal:
+
+```sh
+cd web
+npm install
+npm run dev                                           # http://localhost:5173
 ```
 
 | Path | Content |
@@ -40,7 +50,7 @@ uv run pytest && uv run ruff check . && uv run mypy src tests
 | Path | Content |
 | --- | --- |
 | `backend/` | Python core: data ingestion, daily summaries, clustering, API, CLI |
-| `web/` | TypeScript web app with MapLibre (planned) |
+| `web/` | TypeScript web app with MapLibre |
 | `mobile/` | Expo app (later) |
 | `infra/` | Terraform for AWS (planned) |
 | `docs/` | Concept, architecture, learning notes |

@@ -1,0 +1,887 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Sunward",
+    "version": "1"
+  },
+  "paths": {
+    "/v1/text": {
+      "get": {
+        "summary": "Text",
+        "operationId": "text_v1_text_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UiText"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/origin": {
+      "get": {
+        "summary": "Origin",
+        "description": "Resolve a start location once; its id works as `origin` in the other endpoints.",
+        "operationId": "origin_v1_origin_get",
+        "parameters": [
+          {
+            "name": "query",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Place name or lat,lon",
+              "title": "Query"
+            },
+            "description": "Place name or lat,lon"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Origin"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/days": {
+      "get": {
+        "summary": "Days",
+        "operationId": "days_v1_days_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DayIndex"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/days/{date}": {
+      "get": {
+        "summary": "Day Map",
+        "operationId": "day_map_v1_days__date__get",
+        "parameters": [
+          {
+            "name": "date",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "title": "Date"
+            }
+          },
+          {
+            "name": "origin",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "Place name or lat,lon",
+              "default": "München",
+              "title": "Origin"
+            },
+            "description": "Place name or lat,lon"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DayMap"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/days/{date}/ranking": {
+      "get": {
+        "summary": "Day Ranking",
+        "operationId": "day_ranking_v1_days__date__ranking_get",
+        "parameters": [
+          {
+            "name": "date",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "title": "Date"
+            }
+          },
+          {
+            "name": "origin",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "Place name or lat,lon",
+              "default": "München",
+              "title": "Origin"
+            },
+            "description": "Place name or lat,lon"
+          },
+          {
+            "name": "max_drive_minutes",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1440,
+              "minimum": 0,
+              "default": 120,
+              "title": "Max Drive Minutes"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 10,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DayRanking"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "DailyWeather": {
+        "properties": {
+          "place_id": {
+            "type": "string",
+            "title": "Place Id"
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          },
+          "sunshine_h": {
+            "type": "number",
+            "maximum": 24.0,
+            "minimum": 0.0,
+            "title": "Sunshine H"
+          },
+          "daylight_h": {
+            "type": "number",
+            "maximum": 24.0,
+            "minimum": 0.0,
+            "title": "Daylight H"
+          },
+          "tmax_c": {
+            "type": "integer",
+            "title": "Tmax C"
+          },
+          "tmin_c": {
+            "type": "integer",
+            "title": "Tmin C"
+          },
+          "precipitation_mm": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Precipitation Mm"
+          },
+          "precipitation_h": {
+            "type": "integer",
+            "maximum": 24.0,
+            "minimum": 0.0,
+            "title": "Precipitation H"
+          },
+          "gust_max_kmh": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Gust Max Kmh"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "place_id",
+          "date",
+          "sunshine_h",
+          "daylight_h",
+          "tmax_c",
+          "tmin_c",
+          "precipitation_mm",
+          "precipitation_h",
+          "gust_max_kmh"
+        ],
+        "title": "DailyWeather"
+      },
+      "DayIndex": {
+        "properties": {
+          "run": {
+            "$ref": "#/components/schemas/ForecastRun"
+          },
+          "dates": {
+            "items": {
+              "type": "string",
+              "format": "date"
+            },
+            "type": "array",
+            "title": "Dates"
+          },
+          "ingest": {
+            "$ref": "#/components/schemas/IngestSummary"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "run",
+          "dates",
+          "ingest"
+        ],
+        "title": "DayIndex",
+        "description": "`days/index.json`: the dates of the current forecast and how it was made."
+      },
+      "DayMap": {
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          },
+          "run": {
+            "$ref": "#/components/schemas/ForecastRun"
+          },
+          "origin": {
+            "$ref": "#/components/schemas/Origin"
+          },
+          "daylight_h": {
+            "type": "number",
+            "title": "Daylight H"
+          },
+          "places": {
+            "items": {
+              "$ref": "#/components/schemas/RatedPlace"
+            },
+            "type": "array",
+            "title": "Places"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "date",
+          "run",
+          "origin",
+          "daylight_h",
+          "places"
+        ],
+        "title": "DayMap",
+        "description": "All places of one date, rated for one origin, as the map shows them."
+      },
+      "DayRanking": {
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          },
+          "run": {
+            "$ref": "#/components/schemas/ForecastRun"
+          },
+          "origin": {
+            "$ref": "#/components/schemas/Origin"
+          },
+          "max_drive_minutes": {
+            "type": "integer",
+            "title": "Max Drive Minutes"
+          },
+          "places": {
+            "items": {
+              "$ref": "#/components/schemas/RatedPlace"
+            },
+            "type": "array",
+            "title": "Places"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "date",
+          "run",
+          "origin",
+          "max_drive_minutes",
+          "places"
+        ],
+        "title": "DayRanking"
+      },
+      "ForecastRun": {
+        "properties": {
+          "model": {
+            "type": "string",
+            "title": "Model"
+          },
+          "reference_model": {
+            "type": "string",
+            "title": "Reference Model"
+          },
+          "reference_run": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Reference Run"
+          },
+          "fetched_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Fetched At"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "model",
+          "reference_model",
+          "reference_run",
+          "fetched_at"
+        ],
+        "title": "ForecastRun",
+        "description": "Provenance of a forecast. `best_match` blends models; the run is a reference model's."
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "IngestSummary": {
+        "properties": {
+          "started_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Started At"
+          },
+          "finished_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Finished At"
+          },
+          "places": {
+            "type": "integer",
+            "title": "Places"
+          },
+          "requests": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Requests"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "started_at",
+          "finished_at",
+          "places",
+          "requests"
+        ],
+        "title": "IngestSummary"
+      },
+      "Note": {
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/NoteKind"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind"
+        ],
+        "title": "Note"
+      },
+      "NoteKind": {
+        "type": "string",
+        "enum": [
+          "wet",
+          "gusty",
+          "sunny",
+          "dull",
+          "mixed"
+        ],
+        "title": "NoteKind"
+      },
+      "Origin": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "lat": {
+            "type": "number",
+            "maximum": 90.0,
+            "minimum": -90.0,
+            "title": "Lat"
+          },
+          "lon": {
+            "type": "number",
+            "maximum": 180.0,
+            "minimum": -180.0,
+            "title": "Lon"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "lat",
+          "lon"
+        ],
+        "title": "Origin",
+        "description": "Start location: a known place or free coordinates."
+      },
+      "Place": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^[a-z0-9-]+$",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Name"
+          },
+          "lat": {
+            "type": "number",
+            "maximum": 90.0,
+            "minimum": -90.0,
+            "title": "Lat"
+          },
+          "lon": {
+            "type": "number",
+            "maximum": 180.0,
+            "minimum": -180.0,
+            "title": "Lon"
+          },
+          "elevation_m": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Elevation M"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/PlaceKind"
+          },
+          "population": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Population"
+          },
+          "country_code": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Z]{2}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Country Code"
+          },
+          "source_id": {
+            "type": "string",
+            "title": "Source Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "lat",
+          "lon",
+          "kind",
+          "source_id"
+        ],
+        "title": "Place"
+      },
+      "PlaceKind": {
+        "type": "string",
+        "enum": [
+          "town",
+          "peak",
+          "station"
+        ],
+        "title": "PlaceKind"
+      },
+      "RatedPlace": {
+        "properties": {
+          "place": {
+            "$ref": "#/components/schemas/Place"
+          },
+          "weather": {
+            "$ref": "#/components/schemas/DailyWeather"
+          },
+          "sun_share": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Sun Share"
+          },
+          "note": {
+            "$ref": "#/components/schemas/Note"
+          },
+          "travel": {
+            "$ref": "#/components/schemas/TravelTime"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "place",
+          "weather",
+          "sun_share",
+          "note",
+          "travel"
+        ],
+        "title": "RatedPlace",
+        "description": "A place's daily values with everything derived from them for one origin."
+      },
+      "TravelTime": {
+        "properties": {
+          "origin_id": {
+            "type": "string",
+            "title": "Origin Id"
+          },
+          "place_id": {
+            "type": "string",
+            "title": "Place Id"
+          },
+          "minutes": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Minutes"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "estimate",
+              "routing"
+            ],
+            "title": "Source"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "origin_id",
+          "place_id",
+          "minutes",
+          "source"
+        ],
+        "title": "TravelTime"
+      },
+      "UiText": {
+        "properties": {
+          "locale": {
+            "type": "string",
+            "title": "Locale"
+          },
+          "app_title": {
+            "type": "string",
+            "title": "App Title"
+          },
+          "origin": {
+            "type": "string",
+            "title": "Origin"
+          },
+          "origin_placeholder": {
+            "type": "string",
+            "title": "Origin Placeholder"
+          },
+          "unknown_origin": {
+            "type": "string",
+            "title": "Unknown Origin"
+          },
+          "max_drive": {
+            "type": "string",
+            "title": "Max Drive"
+          },
+          "hours": {
+            "type": "string",
+            "title": "Hours"
+          },
+          "day_title": {
+            "type": "string",
+            "title": "Day Title"
+          },
+          "sunshine": {
+            "type": "string",
+            "title": "Sunshine"
+          },
+          "sunshine_of": {
+            "type": "string",
+            "title": "Sunshine Of"
+          },
+          "tmax": {
+            "type": "string",
+            "title": "Tmax"
+          },
+          "precipitation": {
+            "type": "string",
+            "title": "Precipitation"
+          },
+          "precipitation_none": {
+            "type": "string",
+            "title": "Precipitation None"
+          },
+          "gusts": {
+            "type": "string",
+            "title": "Gusts"
+          },
+          "elevation": {
+            "type": "string",
+            "title": "Elevation"
+          },
+          "drive": {
+            "type": "string",
+            "title": "Drive"
+          },
+          "ranking_title": {
+            "type": "string",
+            "title": "Ranking Title"
+          },
+          "ranking_columns": {
+            "type": "string",
+            "title": "Ranking Columns"
+          },
+          "no_places": {
+            "type": "string",
+            "title": "No Places"
+          },
+          "best_within_reach": {
+            "type": "string",
+            "title": "Best Within Reach"
+          },
+          "legend": {
+            "type": "string",
+            "title": "Legend"
+          },
+          "cluster_places": {
+            "type": "string",
+            "title": "Cluster Places"
+          },
+          "cluster_sunshine": {
+            "type": "string",
+            "title": "Cluster Sunshine"
+          },
+          "cluster_tmax": {
+            "type": "string",
+            "title": "Cluster Tmax"
+          },
+          "cluster_zoom": {
+            "type": "string",
+            "title": "Cluster Zoom"
+          },
+          "travel_estimate": {
+            "type": "string",
+            "title": "Travel Estimate"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "attribution": {
+            "type": "string",
+            "title": "Attribution"
+          },
+          "notes": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "$ref": "#/components/schemas/NoteKind"
+            },
+            "type": "object",
+            "title": "Notes"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "locale",
+          "app_title",
+          "origin",
+          "origin_placeholder",
+          "unknown_origin",
+          "max_drive",
+          "hours",
+          "day_title",
+          "sunshine",
+          "sunshine_of",
+          "tmax",
+          "precipitation",
+          "precipitation_none",
+          "gusts",
+          "elevation",
+          "drive",
+          "ranking_title",
+          "ranking_columns",
+          "no_places",
+          "best_within_reach",
+          "legend",
+          "cluster_places",
+          "cluster_sunshine",
+          "cluster_tmax",
+          "cluster_zoom",
+          "travel_estimate",
+          "source",
+          "attribution",
+          "notes"
+        ],
+        "title": "UiText",
+        "description": "German user-facing text of the web app; `{name}` marks a value to fill in."
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      }
+    }
+  }
+}

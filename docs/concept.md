@@ -69,10 +69,11 @@ single amber accent, Inter + Space Grotesk.
   hover** (tap on mobile); always-visible cluster labels clutter the map.
 - **Zoom:** trackpad pinch, mouse wheel, double click, +/− buttons; clicking a
   cluster zooms into it. Use the map library's native gestures.
-- **Color scale:** five steps by *share of possible sunshine*
-  (`sunshine_duration / daylight_duration`): <15 %, <40 %, <60 %, <80 %, ≥80 %.
-  The legend shows the hours for the selected day (December ≈ 8.5 h possible
-  at 47.5° N, June ≈ 15 h).
+- **Color scale:** a continuous ramp by *share of possible sunshine*
+  (`sunshine_duration / daylight_duration`), from slate (0 %) through grey and
+  amber to light yellow (100 %). Similar values look alike; steps would make
+  3 h and 4 h look like night and day. The legend shows the hours for the
+  selected day (December ≈ 8.5 h possible at 47.5° N, June ≈ 15 h).
 - **Note per place**, derived in this order: precipitation ≥ 1 mm → "Regen /
   Schnee x mm"; gusts ≥ 60 km/h → "Böen x km/h"; sun ≥ 70 % → "sonnig";
   sun < 1 h → "trüb"; else "wechselhaft". Never derived from the daily weather
@@ -99,9 +100,9 @@ ClusterTree  date, nodes[] (id, children, centroid, count, sun_mean/min/max,
 ```
 
 Stored precision (rounded half away from zero in the models): whole numbers for
-sunshine, temperatures, gusts, precipitation hours and elevation; 0.1 for
-daylight (legend, share denominator) and precipitation (1 mm threshold);
-4 decimals (~11 m) for coordinates.
+temperatures, gusts, precipitation hours and elevation; 0.1 for sunshine (shown
+as cluster means, so places match), daylight (legend, share denominator) and
+precipitation (1 mm threshold); 4 decimals (~11 m) for coordinates.
 
 ## 6. Clustering
 
@@ -133,7 +134,7 @@ hundred places, too slow in a client for thousands.
 
 | Need | Source | Notes |
 | --- | --- | --- |
-| Forecast | Open-Meteo `/v1/forecast`, daily | Free for non-commercial use; commercial needs a paid plan. Multi-location requests; limit ~600 location-calls/min |
+| Forecast | Open-Meteo `/v1/forecast`, daily; sunshine from hourly values | Free for non-commercial use; commercial needs a paid plan. Multi-location requests; limit ~600 location-calls/min |
 | Models | Open-Meteo best match (DWD ICON-D2/ICON-EU in the region) | Later: compare models (ICON-D2, MeteoSwiss ICON-CH, ECMWF) |
 | Places | GeoNames `cities500` + curated peaks, filtered by region ([catalogue](architecture.md#place-catalogue)) | CC BY 4.0 |
 | Base map | OpenFreeMap vector tiles | No key |
@@ -158,6 +159,13 @@ API.
 - Forecasts can miss: on 2026-12-07 the model gave Munich 3.0 h of sun while
   it stayed foggy all day; Garmisch 7.5 h matched. Forecast quality must be
   measured, not assumed.
+- Open-Meteo's `sunshine_duration` counts winter hours under full overcast as
+  sunny: with the sun low, a few W/m² of direct radiation pass its 120 W/m²
+  direct-normal threshold. For 2026-12-12 it gave Kitzbühel 5.2 h (ICON) and
+  8.0 h (GFS) at 74–100 % cloud cover. Sunshine is therefore derived per hour
+  ([architecture](architecture.md#sunshine)).
+- Models disagree days ahead: for the same day ICON gave Landeck 6 h of sun,
+  the UK Met Office model 0 h.
 - A 0.2° grid is enough for the colored field; markers need real places.
 
 ## 10. Flights (later)
@@ -174,7 +182,8 @@ APIs and deep links only, no scraping) are in
    clustering tree with tests, CLI `day` ranking. Docker locally.
 2. **Phase 2 – Map + first cloud step.** Web app with MapLibre (layers, markers,
    hover details, gestures, day strip). AWS account bootstrap, Terraform base,
-   web app on S3 + CloudFront.
+   web app on S3 + CloudFront. Status: the web app runs locally against
+   `sunward serve`; the cloud step is open.
 3. **Phase 3 – Backend in the cloud.** Scheduled ingest Lambda → S3, API Lambda,
    GitHub Actions deploy via OIDC, logs and alarm. Use on the phone via the
    real URL.
@@ -191,5 +200,8 @@ Each cloud step adds a note in `docs/learning/`.
   Open-Meteo plan or fewer places ([ingest](architecture.md#ingest)).
 - Peaks and lift stations: from GeoNames or a curated list?
 - Cluster similarity thresholds: absolute (2 h) or relative to daylight?
-- Ranking sorts by most sunshine (whole hours) within the drive limit, shorter
+- Cloud delivery of day data: day endpoints behind CloudFront with caching per
+  origin, or derived values written as static files at ingest with only drive
+  times from the API?
+- Ranking sorts by most sunshine (to 0.1 h) within the drive limit, shorter
   drive first on ties. Should it weigh drive time ("sun per drive time")?

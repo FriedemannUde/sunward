@@ -1,26 +1,25 @@
-"""Ranking of places for one day within a drive-time limit."""
+"""Rating and ranking of places for one day from an origin."""
+
+import statistics
 
 from sunward import daily, travel
-from sunward.models import Day, DayRanking, Origin, RankedPlace
+from sunward.models import Day, DayMap, DayRanking, Origin, PlaceDay, RatedPlace
+
+
+def rate(entry: PlaceDay, origin: Origin) -> RatedPlace:
+    return RatedPlace(
+        place=entry.place,
+        weather=entry.weather,
+        sun_share=daily.sun_share(entry.weather),
+        note=daily.note(entry.weather),
+        travel=travel.estimate(origin, entry.place),
+    )
 
 
 def rank_day(day: Day, origin: Origin, max_drive_minutes: int) -> DayRanking:
-    """Most sunshine first (whole hours); shorter drive breaks ties."""
-    ranked: list[RankedPlace] = []
-    for entry in day.places:
-        t = travel.estimate(origin, entry.place)
-        if t.minutes > max_drive_minutes:
-            continue
-        w = entry.weather
-        ranked.append(
-            RankedPlace(
-                place=entry.place,
-                weather=w,
-                sun_share=daily.sun_share(w),
-                note=daily.note(w),
-                travel=t,
-            )
-        )
+    """Most sunshine first (to 0.1 h, as stored); shorter drive breaks ties."""
+    rated = (rate(entry, origin) for entry in day.places)
+    ranked = [r for r in rated if r.travel.minutes <= max_drive_minutes]
     ranked.sort(key=lambda r: (-r.weather.sunshine_h, r.travel.minutes, r.place.name))
     return DayRanking(
         date=day.date,
@@ -28,4 +27,15 @@ def rank_day(day: Day, origin: Origin, max_drive_minutes: int) -> DayRanking:
         origin=origin,
         max_drive_minutes=max_drive_minutes,
         places=ranked,
+    )
+
+
+def map_day(day: Day, origin: Origin) -> DayMap:
+    daylight = [entry.weather.daylight_h for entry in day.places]
+    return DayMap(
+        date=day.date,
+        run=day.run,
+        origin=origin,
+        daylight_h=statistics.median(daylight) if daylight else 0.0,
+        places=[rate(entry, origin) for entry in day.places],
     )

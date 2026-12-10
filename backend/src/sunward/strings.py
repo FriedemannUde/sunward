@@ -2,7 +2,7 @@
 
 import datetime as dt
 
-from sunward.models import ForecastRun, Note, NoteKind
+from sunward.models import ForecastRun, Note, NoteKind, UiText
 
 WEEKDAYS = ("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So")
 
@@ -19,6 +19,38 @@ DAY_TITLE = "{weekday}, {date} – ab {origin}, max. {max_drive} Fahrt"
 NO_PLACES = "Keine Orte mit Daten innerhalb der Fahrzeit."
 TRAVEL_ESTIMATE = "Fahrzeiten geschätzt (Luftlinie, keine Routenplanung)."
 SOURCE = "Quelle: Open-Meteo ({model}), Referenzlauf {reference_model} {run}, abgerufen {fetched}."
+
+WEB = UiText(
+    locale="de-DE",
+    app_title="Sunward",
+    origin="Ab {origin}",
+    origin_placeholder="Startort",
+    unknown_origin="Unbekannter Ort: {origin}",
+    max_drive="max. Fahrzeit",
+    hours="{hours} h",
+    day_title="{weekday}, {date}",
+    sunshine="Sonne",
+    sunshine_of="von {daylight} h",
+    tmax="Max. Temperatur",
+    precipitation="Niederschlag",
+    precipitation_none="keiner",
+    gusts="Böen",
+    elevation="{elevation} m",
+    drive="Fahrt ≈ {duration}",
+    ranking_title="Sonne pro Fahrzeit",
+    ranking_columns="Fahrt · Sonne · Max",
+    no_places=NO_PLACES,
+    best_within_reach="bis {sunshine} h",
+    legend="Sonnenstunden · {daylight} h möglich",
+    cluster_places="{count} Orte",
+    cluster_sunshine="Sonne {min}–{max} h",
+    cluster_tmax="Max. {min}° bis {max}°",
+    cluster_zoom="Klicken zum Hineinzoomen",
+    travel_estimate=TRAVEL_ESTIMATE,
+    source=SOURCE,
+    attribution="Wetter: Open-Meteo (CC BY 4.0) · Orte: GeoNames (CC BY 4.0)",
+    notes=NOTES,
+)
 
 
 def number(value: float, digits: int = 1) -> str:
