@@ -1,4 +1,9 @@
-"""Open-Meteo daily forecast client: batching, rate limiting, retry and per-run cache."""
+"""Open-Meteo daily forecast client: batching, rate limiting, retry and a per-place cache.
+
+The cache holds one entry per place and reference-model run, so a repeated ingest
+within a run fetches nothing and a catalogue change fetches only the new places.
+Entries of older runs are removed when a new run is seen.
+"""
 
 import datetime as dt
 import logging
@@ -101,9 +106,9 @@ class _Meta(BaseModel):
 _LOCATIONS = TypeAdapter(list[_Location])
 
 
-class _CachedBatch(BaseModel):
+class _CachedLocation(BaseModel):
     fetched_at: dt.datetime
-    locations: list[_Location]
+    location: _Location
 
 
 class OpenMeteoClient:
@@ -128,23 +133,42 @@ class OpenMeteoClient:
     def daily(self, places: Sequence[Place]) -> Forecast:
         """Daily forecast for all places; rows with missing values are dropped.
 
-        `fetched_at` is the earliest fetch of any batch, so it never overstates freshness.
+        Places cached for the current reference run are not fetched again. `fetched_at`
+        is the earliest fetch of any place, so it never overstates freshness.
         """
         reference_run = self.reference_run()
-        rows: list[DailyWeather] = []
-        fetch_times: list[dt.datetime] = []
+        run_id = reference_run.strftime("%Y%m%dT%H%MZ")
+        if removed := self.cache.prune(CACHE_NAMESPACE, keep=run_id):
+            log.info("removed %d cache entries of older runs", removed)
+        namespace = f"{CACHE_NAMESPACE}/{run_id}"
+
+        found: dict[int, _CachedLocation] = {}
+        missing: list[int] = []
+        for i, place in enumerate(places):
+            if (entry := self._cached(namespace, place)) is not None:
+                found[i] = entry
+            else:
+                missing.append(i)
+        log.info("%d places cached, %d to fetch", len(found), len(missing))
+
         size = self.config.batch_size
-        for start in range(0, len(places), size):
-            batch = places[start : start + size]
-            fetched_at, locations = self._batch(batch, reference_run)
-            fetch_times.append(fetched_at)
-            for place, location in zip(batch, locations, strict=True):
-                rows.extend(_rows(place, location))
+        for start in range(0, len(missing), size):
+            batch = missing[start : start + size]
+            fetched_at, locations = self._fetch([places[i] for i in batch])
+            for i, location in zip(batch, locations, strict=True):
+                entry = _CachedLocation(fetched_at=fetched_at, location=location)
+                key = self._key(places[i])
+                self.cache.put(namespace, key, entry.model_dump_json().encode())
+                found[i] = entry
+
+        rows: list[DailyWeather] = []
+        for i, place in enumerate(places):
+            rows.extend(_rows(place, found[i].location))
         run = ForecastRun(
             model=self.config.model,
             reference_model=self.config.reference_model,
             reference_run=reference_run,
-            fetched_at=min(fetch_times, default=self._now()),
+            fetched_at=min((e.fetched_at for e in found.values()), default=self._now()),
         )
         return Forecast(run=run, weather=rows)
 
@@ -158,32 +182,37 @@ class OpenMeteoClient:
             raise OpenMeteoError(f"invalid model metadata: {e.error_count()} errors") from e
         return dt.datetime.fromtimestamp(meta.last_run_initialisation_time, dt.UTC)
 
-    def _batch(
-        self, batch: Sequence[Place], reference_run: dt.datetime
-    ) -> tuple[dt.datetime, list[_Location]]:
-        params = self._params(batch)
-        key = cache_key({"params": params, "reference_run": reference_run})
-        if (cached := self.cache.get(CACHE_NAMESPACE, key)) is not None:
-            try:
-                entry = _CachedBatch.model_validate_json(cached)
-                _check_alignment(batch, entry.locations)
-                return entry.fetched_at, entry.locations
-            except (ValidationError, OpenMeteoError):
-                log.warning("ignoring invalid cache entry %s", key)
+    def _cached(self, namespace: str, place: Place) -> _CachedLocation | None:
+        key = self._key(place)
+        if (raw := self.cache.get(namespace, key)) is None:
+            return None
+        try:
+            entry = _CachedLocation.model_validate_json(raw)
+            _check_alignment([place], [entry.location])
+        except (ValidationError, OpenMeteoError):
+            log.warning("ignoring invalid cache entry %s", key)
+            return None
+        return entry
 
+    def _key(self, place: Place) -> str:
+        """Coordinates and query, so a moved place or a changed request is a miss."""
+        return cache_key({"lat": f"{place.lat:.4f}", "lon": f"{place.lon:.4f}", **self._query()})
+
+    def _fetch(self, batch: Sequence[Place]) -> tuple[dt.datetime, list[_Location]]:
         log.info("fetching forecasts for %d places", len(batch))
+        params = {
+            "latitude": ",".join(f"{p.lat:.4f}" for p in batch),
+            "longitude": ",".join(f"{p.lon:.4f}" for p in batch),
+            **self._query(),
+        }
         response = self._get(f"{self.config.base_url}/v1/forecast", params, locations=len(batch))
         fetched_at = self._now()
         locations = _parse_locations(response)
         _check_alignment(batch, locations)
-        entry = _CachedBatch(fetched_at=fetched_at, locations=locations)
-        self.cache.put(CACHE_NAMESPACE, key, entry.model_dump_json().encode())
         return fetched_at, locations
 
-    def _params(self, batch: Sequence[Place]) -> dict[str, str]:
+    def _query(self) -> dict[str, str]:
         params = {
-            "latitude": ",".join(f"{p.lat:.4f}" for p in batch),
-            "longitude": ",".join(f"{p.lon:.4f}" for p in batch),
             "daily": ",".join(DAILY_VARIABLES),
             "hourly": ",".join(HOURLY_VARIABLES),
             "timezone": self.config.timezone,

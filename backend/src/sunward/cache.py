@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import shutil
 import tempfile
 from pathlib import Path
 from typing import Any
@@ -32,3 +33,19 @@ class JsonCache:
         with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as tmp:
             tmp.write(data)
         Path(tmp.name).replace(path)
+
+    def prune(self, namespace: str, keep: str) -> int:
+        """Remove every entry and sub-namespace of `namespace` except `keep`; returns the count."""
+        removed = 0
+        directory = self.directory / namespace
+        if not directory.is_dir():
+            return 0
+        for child in directory.iterdir():
+            if child.name == keep:
+                continue
+            if child.is_dir() and not child.is_symlink():
+                shutil.rmtree(child)
+            else:
+                child.unlink()
+            removed += 1
+        return removed

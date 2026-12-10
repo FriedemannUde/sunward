@@ -69,13 +69,14 @@ class FakeApi:
 
     def __init__(self, failures: list[int] | None = None) -> None:
         self.failures = failures or []
+        self.run_epoch = RUN_EPOCH
         self.forecast_calls: list[httpx.Request] = []
         self.override: dict[str, list[Any]] = {}
         self.hourly: dict[str, list[Any]] | None = None
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
         if request.url.path.endswith("meta.json"):
-            return httpx.Response(200, json={"last_run_initialisation_time": RUN_EPOCH})
+            return httpx.Response(200, json={"last_run_initialisation_time": self.run_epoch})
         self.forecast_calls.append(request)
         if self.failures:
             return httpx.Response(self.failures.pop(0), json={"error": True, "reason": "x"})
@@ -147,6 +148,30 @@ def test_cache_avoids_second_request(tmp_path: Path) -> None:
     client(api, tmp_path)[0].daily(places(3))
     client(api, tmp_path)[0].daily(places(3))
     assert len(api.forecast_calls) == 1
+
+
+def test_added_places_are_the_only_ones_fetched(tmp_path: Path) -> None:
+    api = FakeApi()
+    client(api, tmp_path)[0].daily(places(3))
+    added = make_place("new", 46.9, 10.5)
+    forecast = client(api, tmp_path)[0].daily([added, *places(4)])
+    assert len(api.forecast_calls) == 2
+    second = api.forecast_calls[1].url.params
+    assert second["latitude"] == "46.9000,47.3000"  # the new place and p3, not p0..p2
+    assert {r.place_id for r in forecast.weather} == {"new", "p0", "p1", "p2", "p3"}
+
+
+def test_new_run_refetches_and_prunes_older_runs(tmp_path: Path) -> None:
+    api = FakeApi()
+    legacy = tmp_path / "openmeteo" / "batch-from-an-old-layout.json"
+    legacy.parent.mkdir(parents=True)
+    legacy.write_text("{}")
+    client(api, tmp_path)[0].daily(places(2))
+    api.run_epoch = RUN_EPOCH + 3 * 3600
+    forecast = client(api, tmp_path)[0].daily(places(2))
+    assert len(api.forecast_calls) == 2
+    assert forecast.run.reference_run == dt.datetime(2026, 12, 7, 15, tzinfo=dt.UTC)
+    assert [d.name for d in (tmp_path / "openmeteo").iterdir()] == ["20261207T1500Z"]
 
 
 def test_retries_rate_limit_and_server_errors(tmp_path: Path) -> None:
@@ -226,7 +251,7 @@ def test_rejects_out_of_range_hourly_values(tmp_path: Path) -> None:
 def test_corrupt_cache_entry_is_refetched(tmp_path: Path) -> None:
     api = FakeApi()
     client(api, tmp_path)[0].daily(places(1))
-    (entry,) = (tmp_path / "openmeteo").iterdir()
+    (entry,) = (tmp_path / "openmeteo" / "20261207T1200Z").iterdir()
     entry.write_text(json.dumps({"nonsense": True}))
     assert len(client(api, tmp_path)[0].daily(places(1)).weather) == 2
     assert len(api.forecast_calls) == 2
