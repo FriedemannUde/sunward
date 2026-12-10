@@ -151,7 +151,7 @@ API.
 ## 9. Data pitfalls
 
 - Open-Meteo answers bursts of ~1,100 locations with HTTP 429. Batch ≤ 110
-  locations, pause, retry with back-off, cache per model run.
+  locations, pause, retry with back-off, cache per place and model run.
 - The daily `weather_code` is the most severe code of the day: on 2026-12-07
   Munich got code 77 (snow grains) on a mostly dry, overcast day. Never use it
   for icons or notes.

@@ -151,10 +151,12 @@ days of forecast. The reference run costs one small extra request per fetch.
 ### Cache
 
 Raw responses and downloads live in the gitignored `cache/`; everything there
-can be recreated. Forecast batches are keyed by request parameters and
-reference run: a new regional run invalidates them, and repeated queries
-within a run cost nothing. A time-based TTL would either serve stale data
-after a new run or refetch unchanged data.
+can be recreated. Forecasts are cached per place, keyed by coordinates and
+query, in a folder per reference run (`cache/openmeteo/<run>/`). A repeated
+ingest within a run costs nothing, and after the catalogue changes only the
+new or moved places are fetched, still in batches. A new run starts an empty
+folder and removes the older ones. A time-based TTL would either serve stale
+data after a new run or refetch unchanged data.
 
 ### Data ledger
 
