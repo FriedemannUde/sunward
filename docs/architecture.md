@@ -77,12 +77,17 @@ the downloads 30 days in `cache/`, and writes `places.json` to the
 
 - Keep populated places (`PPL`, `PPLA`–`PPLA5`, `PPLC`, …); drop sections of
   places (`PPLX`) and historical or abandoned places.
-- Minimum population **500**: about 2,400 places in the region, including the
-  curated peaks. This is the density the [ingest budget](#ingest) allows.
+- Minimum population **500**: about 2,450 places in the region, including the
+  curated places. This is the density the [ingest budget](#ingest) allows.
 - Names are German: the preferred `de` alternate name, else the main name if
   it is German, else the shortest `de` name. South Tyrol rarely marks a
   preferred German name, so the fallback matters there.
-- Peaks are a short curated list bundled with the package.
+- Curated places, bundled with the package (`data/curated.json`): peaks with
+  a lift or a well-known name, and high resorts below the population threshold
+  (Kühtai, Obergurgl, Obertauern …). They come from the GeoNames country
+  dumps by id.
+  `sunward places candidates` lists peaks (`PK`, `MT`) or towns of any size
+  above an elevation from the GeoNames country dumps, as CSV, to choose from.
 - Equal names exist (for example several "Westendorf"). Name lookup picks the
   most populous; the UI needs a qualifier.
 
@@ -99,7 +104,10 @@ nothing is loaded per viewport.
 
 The Open-Meteo free tier allows about 600 location-calls per minute, 5,000 per
 hour and 10,000 per day. Cost depends on places and ingest frequency, not on
-users. The schedule is **every 6 hours**: about 9,600 location-calls a day,
+users. The schedule is **three ingests a day**, each after a model run is
+available: the 00 UTC run (early morning), the 06 UTC run (mid-morning) and
+the 12 UTC run (afternoon). Nobody plans on the 18 UTC run late in the
+evening, and nights are skipped. That is about 7,400 location-calls a day,
 about 5 minutes per ingest at the client's throttle. Ingesting on every
 ICON-D2 run (every 3 h) would exceed the daily budget; the whole Alps (about
 13,600 places) would need a paid plan.
@@ -166,7 +174,7 @@ trail for served data, with its own history separate from `main`.
   fine-grained token in SSM).
 
 The data is small (one catalogue, seven day files of a few hundred KB),
-public, CC BY licensed and changes at most four times a day. Git gives it
+public, CC BY licensed and changes three times a day. Git gives it
 history, diffs and an audit trail at no cost. A separate branch keeps data
 commits out of the code history and can be squashed on its own or moved to a
 separate repository unchanged. S3 alone would have no visible history.
@@ -188,6 +196,7 @@ The `sunward` CLI exposes every capability, with human-readable output and
 ```text
 sunward data init           # check out the `data` branch at data/
 sunward places import       # GeoNames → places.json, commit, push
+sunward places candidates --kind peak|town --min-elevation 1000   # CSV for review
 sunward ingest              # fetch forecasts, build days, trees, overlays, commit, push
 sunward day sa --from München --max-drive 2h [--json]
 sunward serve               # API on localhost:8000 for the web app

@@ -136,7 +136,7 @@ hundred places, too slow in a client for thousands.
 | --- | --- | --- |
 | Forecast | Open-Meteo `/v1/forecast`, daily; sunshine from hourly values | Free for non-commercial use; commercial needs a paid plan. Multi-location requests; limit ~600 location-calls/min |
 | Models | Open-Meteo best match (DWD ICON-D2/ICON-EU in the region) | Later: compare models (ICON-D2, MeteoSwiss ICON-CH, ECMWF) |
-| Places | GeoNames `cities500` + curated peaks, filtered by region ([catalogue](architecture.md#place-catalogue)) | CC BY 4.0 |
+| Places | GeoNames `cities500` + curated peaks and resorts, filtered by region ([catalogue](architecture.md#place-catalogue)) | CC BY 4.0 |
 | Base map | OpenFreeMap vector tiles | No key |
 | Satellite, terrain | MapTiler (free key) | |
 | Travel time | openrouteservice matrix + isochrones (free key) | Without routing: estimate `distance × 1.35 / 85 km/h + 12 min`, marked as estimate |
@@ -198,7 +198,6 @@ Each cloud step adds a note in `docs/learning/`.
 - Region: the MVP covers the northern Alps and foreland (lon 8.9–13.9, lat
   46.75–48.85, towns ≥ 500). The whole Alps (~13,600 places) needs a paid
   Open-Meteo plan or fewer places ([ingest](architecture.md#ingest)).
-- Peaks and lift stations: from GeoNames or a curated list?
 - Cluster similarity thresholds: absolute (2 h) or relative to daylight?
 - Cloud delivery of day data: day endpoints behind CloudFront with caching per
   origin, or derived values written as static files at ingest with only drive
