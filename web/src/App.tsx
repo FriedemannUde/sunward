@@ -14,7 +14,6 @@ import { MapView } from "./MapView";
 import { Panel } from "./Panel";
 import { Formatter, fill } from "./text";
 
-const DEFAULT_ORIGIN = "München";
 const RANKING_LIMIT = 10;
 
 function initialDate(index: DayIndex): string {
@@ -38,7 +37,7 @@ export function App() {
   const format = useMemo(() => (text ? new Formatter(text) : null), [text]);
 
   useEffect(() => {
-    Promise.all([api.text(), api.days(), api.origin(DEFAULT_ORIGIN)])
+    Promise.all([api.text(), api.days(), api.origin()])
       .then(([t, i, o]) => {
         setText(t);
         setIndex(i);

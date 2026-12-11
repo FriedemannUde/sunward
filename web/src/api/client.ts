@@ -24,7 +24,7 @@ async function get<T>(path: string, params: Record<string, string | number> = {}
 
 export const api = {
   text: () => get<UiText>("/v1/text"),
-  origin: (query: string) => get<Origin>("/v1/origin", { query }),
+  origin: (query?: string) => get<Origin>("/v1/origin", query ? { query } : {}),
   days: () => get<DayIndex>("/v1/days"),
   dayMap: (date: string, origin: string) => get<DayMap>(`/v1/days/${date}`, { origin }),
   ranking: (date: string, origin: string, maxDriveMinutes: number, limit: number) =>

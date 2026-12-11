@@ -32,10 +32,11 @@
           {
             "name": "query",
             "in": "query",
-            "required": true,
+            "required": false,
             "schema": {
               "type": "string",
               "description": "Place name or lat,lon",
+              "default": "München",
               "title": "Query"
             },
             "description": "Place name or lat,lon"

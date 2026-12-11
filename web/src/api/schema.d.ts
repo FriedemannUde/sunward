@@ -391,9 +391,9 @@ export interface operations {
     };
     origin_v1_origin_get: {
         parameters: {
-            query: {
+            query?: {
                 /** @description Place name or lat,lon */
-                query: string;
+                query?: string;
             };
             header?: never;
             path?: never;

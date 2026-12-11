@@ -24,7 +24,7 @@ def text() -> UiText:
 
 
 @app.get("/v1/origin")
-def origin(query: OriginQuery) -> Origin:
+def origin(query: OriginQuery = config.DEFAULT_ORIGIN) -> Origin:
     """Resolve a start location once; its id works as `origin` in the other endpoints."""
     return _origin(query)
 
@@ -38,14 +38,14 @@ def days() -> DayIndex:
 
 
 @app.get("/v1/days/{date}")
-def day_map(date: dt.date, origin: OriginQuery = "München") -> DayMap:
+def day_map(date: dt.date, origin: OriginQuery = config.DEFAULT_ORIGIN) -> DayMap:
     return map_day(_day(date), _origin(origin))
 
 
 @app.get("/v1/days/{date}/ranking")
 def day_ranking(
     date: dt.date,
-    origin: OriginQuery = "München",
+    origin: OriginQuery = config.DEFAULT_ORIGIN,
     max_drive_minutes: Annotated[int, Query(ge=0, le=24 * 60)] = 120,
     limit: Annotated[int, Query(ge=1, le=100)] = 10,
 ) -> DayRanking:

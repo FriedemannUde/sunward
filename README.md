@@ -4,18 +4,15 @@
 
 Find where the sun shines on a given day, within reach. Sunward shows daily
 weather — sunshine hours, maximum temperature, precipitation, wind — as values
-on a map, clustered by location *and* similarity, so you can scan a region and
-decide where to go.
+on a map, clustered by location, so you can scan a region and decide where to go.
 
-First use case: weekend trips by car (for example from Munich into the Alps).
-Later: flexible flight search scored by price, travel time and destination
-weather.
+![Map with sunshine hours per place and the sunniest places within a two-hour drive](docs/assets/map.png)
 
-## Status
+Made for weekend trips by car, for example from Munich into the Alps. The
+[concept](docs/concept.md) says what it does and what is planned, the
+[architecture](docs/architecture.md) how it is built.
 
-Phase 2 of the [concept](docs/concept.md#11-phases): Python core with
-Open-Meteo client and CLI, and a local web app with the map. How it is built:
-[architecture](docs/architecture.md).
+## Run it locally
 
 ```sh
 cd backend
@@ -28,6 +25,10 @@ uv run pytest && uv run ruff check . && uv run mypy src tests
 uv run sunward serve                                  # API, docs at http://127.0.0.1:8000/docs
 ```
 
+`places import` and `ingest` push to the [data ledger](docs/architecture.md#data-ledger).
+Without write access to this repository the push fails, but the data is stored
+locally.
+
 In a second terminal:
 
 ```sh
@@ -38,23 +39,18 @@ npm run dev                                           # http://localhost:5173
 
 | Path | Content |
 | --- | --- |
-| `data/` | Worktree of the `data` branch: the versioned data ([data ledger](docs/architecture.md#data-ledger)) |
+| `data/` | Worktree of the `data` branch: the versioned data |
 | `cache/` | Downloads and raw API responses (gitignored) |
 | `logs/audit.jsonl` | Every outgoing HTTP request (gitignored) |
 | `logs/claude-commands.jsonl` | Every shell command Claude Code runs (gitignored) |
-
-![Prototype map with clustered daily sunshine values](docs/assets/prototype-map.png)
 
 ## Repository layout
 
 | Path | Content |
 | --- | --- |
-| `backend/` | Python core: data ingestion, daily summaries, clustering, API, CLI |
+| `backend/` | Python core: data ingestion, daily values, ranking, API, CLI |
 | `web/` | TypeScript web app with MapLibre |
-| `mobile/` | Expo app (later) |
-| `infra/` | Terraform for AWS (planned) |
-| `docs/` | Concept, architecture, learning notes |
-| `prototype/` | Standalone map prototype scripts; reference only |
+| `docs/` | Concept, architecture |
 
 ## Data and attribution
 

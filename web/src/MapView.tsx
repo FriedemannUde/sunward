@@ -3,6 +3,7 @@ import {
   AttributionControl,
   type ExpressionSpecification,
   type GeoJSONSource,
+  LngLatBounds,
   Map as MapLibre,
   type MapLayerMouseEvent,
   Marker,
@@ -18,10 +19,6 @@ import { BASEMAP_STYLE, strengthenBasemap } from "./basemap";
 import { fill, type Formatter } from "./text";
 import { ACCENT, DARK_TEXT, DARK_TEXT_FROM, LIGHT_TEXT, SUN_RAMP, SURFACE } from "./theme";
 
-const REGION: [[number, number], [number, number]] = [
-  [8.9, 46.75],
-  [13.9, 48.85],
-];
 const FONT_REGULAR = ["Noto Sans Regular"];
 const FONT_BOLD = ["Noto Sans Bold"];
 const SOURCE = "places";
@@ -45,13 +42,19 @@ function sunText(share: ExpressionSpecification): ExpressionSpecification {
 }
 
 const PLACE_SHARE: ExpressionSpecification = ["get", "share"];
-// Interim distance clustering until the server-side merge tree exists; a cluster is
-// colored by the mean sunshine share of its places.
+// A cluster is colored by the mean sunshine share of its places.
 const CLUSTER_SHARE: ExpressionSpecification = [
   "/",
   ["get", "share_sum"],
   ["get", "point_count"],
 ];
+
+function placeBounds(day: DayMap): LngLatBounds {
+  return day.places.reduce(
+    (bounds, { place }) => bounds.extend([place.lon, place.lat]),
+    new LngLatBounds(),
+  );
+}
 
 function toGeoJson(day: DayMap, format: Formatter): FeatureCollection<Point> {
   return {
@@ -84,7 +87,7 @@ export function MapView({ day, selectedId, onSelect, format }: Props) {
     const m = new MapLibre({
       container: container.current!,
       style: BASEMAP_STYLE,
-      bounds: REGION,
+      bounds: placeBounds(latest.current.day),
       fitBoundsOptions: { padding: 40 },
       attributionControl: false,
     });

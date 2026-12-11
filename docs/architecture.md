@@ -5,12 +5,43 @@ How Sunward is built and why. Product scope, UX and domain model are in the
 
 ## Overview
 
-Weather is the same for all users; only the start location is personal. So
-the expensive part, fetching forecasts, runs on a schedule independent of
-users, and everything a client reads per day is a static file.
+Weather is the same for all users; only the start location is personal. So the
+expensive part, fetching forecasts, runs independent of users, and every query
+reads stored day files.
 
 ```text
-                 every 6 h
+sunward ingest (Python) ──► Open-Meteo
+        │
+        ▼
+git branch `data`: places.json, days/index.json, days/{date}/weather.json
+        │
+        ▼
+API (FastAPI): ranking, drive times ◄──► web (React + MapLibre)
+```
+
+## Stack
+
+- **backend/**: Python 3.13 package `sunward` with uv, FastAPI, Pydantic,
+  httpx, typer, pytest, ruff and mypy (strict).
+- **web/**: Vite, React, TypeScript and MapLibre GL JS.
+
+All domain logic (ingestion, daily values, travel times, ranking) lives in the
+Python core, so there is one implementation to test. Clients only render.
+TypeScript gives the best interactive map on the web and can share code with a
+mobile app through React Native. The Pydantic models are the API contract;
+TypeScript types are generated from FastAPI's OpenAPI schema, which keeps the
+two toolchains (uv, npm) in sync.
+
+Alternatives that do not fit: Python UI frameworks (Streamlit, NiceGUI) have
+weak map UX and no path to a native app; Swift has no web or Android; Flutter
+covers web and mobile but adds Dart as a third language.
+
+## Cloud
+
+Planned:
+
+```text
+                 3 × a day
 EventBridge ──► ingest (Lambda, Python) ──► Open-Meteo
                        │
                        ▼
@@ -24,37 +55,13 @@ EventBridge ──► ingest (Lambda, Python) ──► Open-Meteo
  web (React + MapLibre) ◄──► API (Lambda, FastAPI): travel times, summary
 ```
 
-## Stack
-
-- **backend/**: Python 3.13 package `sunward` with uv, FastAPI, Pydantic,
-  httpx, typer, pytest, ruff and mypy (strict). Modules: `places`, `store`
-  (data ledger), `http` (audited client), `sources/openmeteo`,
-  `sources/geonames`, `daily` (summaries, notes), `clustering`, `overlay`,
-  `travel`, `summary`, `api`, `cli`.
-- **web/**: Vite, React, TypeScript and MapLibre GL JS.
-- **mobile/**: Expo / React Native with `maplibre-react-native`.
-- **infra/**: Terraform.
-
-All domain logic (ingestion, daily summaries, clustering, overlays, LLM calls)
-lives in the Python core, so there is one implementation to test. Clients only
-render. TypeScript gives the best interactive map on the web and shares code
-with the mobile app through React Native. The Pydantic models are the API
-contract; TypeScript types are generated from FastAPI's OpenAPI schema, which
-keeps the two toolchains (uv, npm) in sync.
-
-Alternatives that do not fit: Python UI frameworks (Streamlit, NiceGUI) have
-weak map UX and no path to a native app; Swift has no web or Android; Flutter
-covers web and mobile but adds Dart as a third language.
-
-## Cloud
-
 - **AWS**, region `eu-central-1` (Frankfurt).
 - Serverless only: Lambda (API and ingest), EventBridge Scheduler, S3,
   CloudFront, SSM Parameter Store, CloudWatch. No VPC, EC2, ECS or EKS.
 - All infrastructure in **Terraform** under `infra/`, state in S3.
 - Deploys from GitHub Actions via **OIDC**; no long-lived access keys.
 - Human access via IAM Identity Center; the root user only for account
-  bootstrap ([setup](learning/aws-account-setup.md)).
+  bootstrap.
 - A budget alarm guards cost.
 - LLM access through the Claude API and Amazon Bedrock, behind one interface.
 
@@ -104,8 +111,7 @@ nothing is loaded per viewport.
 
 The Open-Meteo free tier allows about 600 location-calls per minute, 5,000 per
 hour and 10,000 per day. Cost depends on places and ingest frequency, not on
-users. The schedule is **three ingests a day**, each after a model run is
-available: the 00 UTC run (early morning), the 06 UTC run (mid-morning) and
+users. **Three ingests a day** fit, each after a model run is available: the 00 UTC run (early morning), the 06 UTC run (mid-morning) and
 the 12 UTC run (afternoon). Nobody plans on the 18 UTC run late in the
 evening, and nights are skipped. That is about 7,400 location-calls a day,
 about 5 minutes per ingest at the client's throttle. Ingesting on every
@@ -165,13 +171,15 @@ trail for served data, with its own history separate from `main`.
 
 - Locally it is a git worktree at `data/` (`sunward data init`).
   `sunward places import` and `sunward ingest` write there, commit and push
-  to `origin` directly; data changes need no review. A failed push exits
+  to `origin` without confirmation. The branch serves as a data store: code
+  fetches and computes its content, no model writes any of it, and it holds
+  nothing a person could usefully check before the push. A failed push exits
   non-zero and the next run pushes the commits it left behind.
 - Files are JSON with one list element per line, sorted by id, so `git diff`
   shows exactly which places changed. `days/index.json` records each ingest:
   start and end time, place count and requests per source.
-- **S3 and CloudFront deliver** a copy of the branch and hold nothing that is
-  not in git. The scheduled ingest commits and pushes to `data`, then
+- In the cloud, S3 and CloudFront deliver a copy of the branch and hold nothing
+  that is not in git: the scheduled ingest commits and pushes to `data`, then
   publishes. It needs write access to this repository (a deploy key or
   fine-grained token in SSM).
 
@@ -199,7 +207,7 @@ The `sunward` CLI exposes every capability, with human-readable output and
 sunward data init           # check out the `data` branch at data/
 sunward places import       # GeoNames → places.json, commit, push
 sunward places candidates --kind peak|town --min-elevation 1000   # CSV for review
-sunward ingest              # fetch forecasts, build days, trees, overlays, commit, push
+sunward ingest              # fetch forecasts, write day files, commit, push
 sunward day sa --from München --max-drive 2h [--json]
 sunward serve               # API on localhost:8000 for the web app
 sunward openapi             # OpenAPI schema, source of the web app's types
@@ -217,7 +225,7 @@ GET /v1/text                             German UI text from `sunward.strings`
 GET /v1/origin?query=...                 start location from a name or lat,lon
 GET /v1/days                             dates, model run, ingest
 GET /v1/days/{date}?origin=...           all places: values, sun share, note, drive time
-GET /v1/days/{date}/ranking?origin=...   sun per drive time within max_drive_minutes
+GET /v1/days/{date}/ranking?origin=...   sunniest places within max_drive_minutes
 GET /v1/days/{date}/tree                 cluster merge tree (planned)
 GET /v1/days/{date}/overlay.png          sunshine field (planned)
 GET /v1/days/{date}/summary?origin=...   summary text (planned)
@@ -237,13 +245,13 @@ stored day files and the origin, which keeps them cacheable.
 The base map is the OpenFreeMap `dark` style (no key), with borders, water,
 motorways and place names drawn stronger for orientation. Markers are clustered
 by distance in the client and colored by the mean sun share of their places;
-the similarity merge tree ([concept §6](concept.md#6-clustering)) replaces
-this.
+the planned [similarity clustering](concept.md#6-clustering) also
+compares their weather.
 
 ## Repository and language
 
-- The repository is public: a portfolio project first and a personal tool
-  second. Hence no secrets in Git, ever ([AGENTS.md](../AGENTS.md)).
+- The repository is public, so no secrets in Git, ever
+  ([AGENTS.md](../AGENTS.md)).
 - Code, documentation and commit messages are in English. The UI is German;
   all UI strings live in `sunward.strings` so i18n can be added.
 - Free data tiers (Open-Meteo, MapTiler, openrouteservice) are used under their
