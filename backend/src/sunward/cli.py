@@ -201,7 +201,9 @@ def ingest() -> None:
 @app.command()
 def day(
     day: Annotated[str, typer.Argument(help="heute, morgen, mo..so or YYYY-MM-DD")],
-    origin: Annotated[str, typer.Option("--from", help="Place name or lat,lon")] = "München",
+    origin: Annotated[
+        str, typer.Option("--from", help="Place name or lat,lon")
+    ] = config.DEFAULT_ORIGIN,
     max_drive: Annotated[str, typer.Option(help="Maximum drive time, e.g. 2h")] = "2h",
     limit: Annotated[int, typer.Option(min=1, help="Number of places to show")] = 15,
     as_json: Annotated[bool, typer.Option("--json", help="Machine-readable output")] = False,
