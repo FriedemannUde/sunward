@@ -234,7 +234,8 @@ stored day files and the origin, which keeps them cacheable.
 `/v1` to `sunward serve`. `npm run api` regenerates `src/api/schema.d.ts` from
 `sunward openapi`; CI fails when the committed types are stale.
 
-The base map is the OpenFreeMap `dark` style (no key). Markers are clustered
+The base map is the OpenFreeMap `dark` style (no key), with borders, water,
+motorways and place names drawn stronger for orientation. Markers are clustered
 by distance in the client and colored by the mean sun share of their places;
 the similarity merge tree ([concept §6](concept.md#6-clustering)) replaces
 this.

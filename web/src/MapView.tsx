@@ -14,10 +14,10 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import { useEffect, useRef } from "react";
 import type { DayMap } from "./api/client";
+import { BASEMAP_STYLE, strengthenBasemap } from "./basemap";
 import { fill, type Formatter } from "./text";
 import { ACCENT, DARK_TEXT, DARK_TEXT_FROM, LIGHT_TEXT, SUN_RAMP, SURFACE } from "./theme";
 
-const STYLE = "https://tiles.openfreemap.org/styles/dark";
 const REGION: [[number, number], [number, number]] = [
   [8.9, 46.75],
   [13.9, 48.85],
@@ -83,7 +83,7 @@ export function MapView({ day, selectedId, onSelect, format }: Props) {
   useEffect(() => {
     const m = new MapLibre({
       container: container.current!,
-      style: STYLE,
+      style: BASEMAP_STYLE,
       bounds: REGION,
       fitBoundsOptions: { padding: 40 },
       attributionControl: false,
@@ -93,6 +93,7 @@ export function MapView({ day, selectedId, onSelect, format }: Props) {
     m.addControl(new AttributionControl({ compact: true }), "top-left");
     const popup = new Popup({ closeButton: false, offset: 18, className: "tip" });
 
+    m.once("style.load", () => strengthenBasemap(m));
     m.on("load", () => {
       const { day, format } = latest.current;
       m.addSource(SOURCE, {
