@@ -6,13 +6,9 @@ other context.
 
 ## 1. Why
 
-- **Own problem.** On a Friday I want to know where in the Alps the sun shines
-  on Saturday, within a few hours' drive from Munich. Today that means clicking
-  through ten places one by one in a weather app.
-- **Learning.** Python, cloud (AWS, Terraform), shipping a mobile app,
-  production use of LLMs. The project is a public portfolio piece.
-- **Product.** Possibly useful to others. Commercial potential is considered
-  low; this is not a business plan.
+Where in the Alps does the sun shine on Saturday, within a few hours' drive from
+Munich? Answering that means clicking through ten places one by one in a weather
+app.
 
 ## 2. Problem with existing tools
 
@@ -21,32 +17,34 @@ other context.
 | wetter.com, bergfex, Apple Weather | One place at a time; slow; no comparison across a region |
 | Apple Weather | Day icon = worst weather of the day (a short shower makes a sunny day "rain") |
 | kachelmannwetter model maps | Data is there, but the UI is complex and unclear (for example sunshine accumulated over several days); small embedded map |
-| meteoblue where2go | Shows only one "best area" polygon; too coarse (on 2026-12-07 it marked the whole region as best while Munich was in fog and Garmisch had 7 h of sun) |
+| meteoblue where2go | Shows only one "best area" polygon; too coarse (it marked the whole region as best while Munich was in fog and Garmisch had 7 h of sun) |
 | Sunify, Sunspot, SunOnly, Sunfinder | Ranking or yes/no output without values; Sunify found "no sunny places" within 100 miles of Munich on a day with 7 h of sun in Garmisch |
 | Windy, Ventusky | Hourly layers; no daily summary per place |
 
 Gap: **daily values per place on a fast, zoomable map**, clustered so that a
-region can be scanned at a glance, plus ranking by sun per travel time.
+region can be scanned at a glance, plus a ranking of the sunniest places within
+reach.
 
 ## 3. Scope
 
-### MVP: weather map (now)
+### Weather map
 
 - Pick a day (today + 6). See per place: sunshine hours, maximum temperature,
   precipitation, gusts.
-- Map with base layers: map (dark), satellite, terrain.
-- Display modes: values, area (colored sunshine field), both.
-- Clustering by distance **and** weather similarity; splits on zoom.
-- Start location (default Munich), estimated then real drive times.
-- Ranking "sun per drive time".
-- Short daily summary ("Kurz gesagt"), later LLM-written.
-- Works in desktop and mobile browsers; installable as PWA.
+- Dark base map.
+- Clustering by distance; splits on zoom.
+- Start location (default Munich) with estimated drive times.
+- Ranking of the sunniest places within a drive time.
+- Works in desktop and mobile browsers.
 
-### Later
+### Planned
 
-- Flights: flexible destination, dates and departure airports; cost model
-  including drive to airport and value of time; destination weather scored
-  against preferences (see §10).
+- Clustering by weather similarity (see §6).
+- Satellite and terrain layers; a colored sunshine field.
+- Real drive times.
+- Short daily summary written by an LLM.
+- Installable as PWA.
+- Flights to sunny destinations.
 - Native app (Expo) in the App Store.
 - i18n with AI-assisted translations.
 - Accounts, saved preferences, alerts ("Saturday: 7 h sun 1 h from you").
@@ -59,8 +57,8 @@ region can be scanned at a glance, plus ranking by sun per travel time.
 
 ## 4. UX
 
-The visual baseline is the map in `docs/assets/prototype-map.png`: dark UI,
-single amber accent, Inter + Space Grotesk.
+Dark UI, single amber accent, Inter + Space Grotesk
+([screenshot](assets/map.png)).
 
 - **Single place marker:** colored disc with sunshine hours ("8"), label with
   name and "max° · note".
@@ -78,7 +76,7 @@ single amber accent, Inter + Space Grotesk.
   Schnee x mm"; gusts ≥ 60 km/h → "Böen x km/h"; sun ≥ 70 % → "sonnig";
   sun < 1 h → "trüb"; else "wechselhaft". Never derived from the daily weather
   code (see §9).
-- **Left panel:** day title, summary, place details on selection, ranking.
+- **Left panel:** day title, place details on selection, ranking.
 - **Bottom strip:** seven days, each with the best sunshine value within reach.
 - UI language German. Strings in one module for later i18n.
 
@@ -105,6 +103,8 @@ as cluster means, so places match), daylight (legend, share denominator) and
 precipitation (1 mm threshold); 4 decimals (~11 m) for coordinates.
 
 ## 6. Clustering
+
+Planned; the map clusters by distance only.
 
 Goal: neighbouring places merge only if their weather is similar, so a region
 with a sharp boundary (cloud edge, rain band, fog top) splits into separate
@@ -140,7 +140,7 @@ hundred places, too slow in a client for thousands.
 | Base map | OpenFreeMap vector tiles | No key |
 | Satellite, terrain | MapTiler (free key) | |
 | Travel time | openrouteservice matrix + isochrones (free key) | Without routing: estimate `distance × 1.35 / 85 km/h + 12 min`, marked as estimate |
-| Observations (evaluation) | DWD open data, station sunshine duration | To measure forecast quality, see §11 |
+| Observations (evaluation) | DWD open data, station sunshine duration | To measure forecast quality, see §10 |
 | Summary text | Claude API and Amazon Bedrock (small, fast model) | Strict schema; only supplied values |
 
 ## 8. Architecture
@@ -152,50 +152,35 @@ API.
 
 - Open-Meteo answers bursts of ~1,100 locations with HTTP 429. Batch ≤ 110
   locations, pause, retry with back-off, cache per place and model run.
-- The daily `weather_code` is the most severe code of the day: on 2026-12-07
-  Munich got code 77 (snow grains) on a mostly dry, overcast day. Never use it
-  for icons or notes.
+- The daily `weather_code` is the most severe code of the day: a
+  mostly dry, overcast day in Munich got code 77 (snow grains). Never use it for
+  icons or notes.
 - Absolute sunshine hours mislead across seasons; normalize by daylight.
-- Forecasts can miss: on 2026-12-07 the model gave Munich 3.0 h of sun while
-  it stayed foggy all day; Garmisch 7.5 h matched. Forecast quality must be
+- Forecasts can miss: on one day the model gave Munich 3.0 h of sun while it
+  stayed foggy all day; Garmisch 7.5 h matched. Forecast quality must be
   measured, not assumed.
 - Open-Meteo's `sunshine_duration` counts winter hours under full overcast as
   sunny: with the sun low, a few W/m² of direct radiation pass its 120 W/m²
-  direct-normal threshold. For 2026-12-12 it gave Kitzbühel 5.2 h (ICON) and
-  8.0 h (GFS) at 74–100 % cloud cover. Sunshine is therefore derived per hour
+  direct-normal threshold. It gave Kitzbühel 5.2 h (ICON) and 8.0 h (GFS)
+  at 74–100 % cloud cover. Sunshine is therefore derived per hour
   ([architecture](architecture.md#sunshine)).
 - Models disagree days ahead: for the same day ICON gave Landeck 6 h of sun,
   the UK Met Office model 0 h.
 - A 0.2° grid is enough for the colored field; markers need real places.
 
-## 10. Flights (later)
+## 10. Plans
 
-Flexible flight search scored by total cost and destination weather. Problem,
-preferences, cost model, market, data sources and search strategy (official
-APIs and deep links only, no scraping) are in
-[flight-search.md](flight-search.md).
+1. **Cloud.** AWS account and Terraform base, web app on S3 + CloudFront,
+   scheduled ingest Lambda → S3, API Lambda, GitHub Actions deploy via OIDC, logs
+   and alarm. Use on the phone via the real URL.
+2. **Value.** Similarity clustering, satellite and terrain layers, real travel
+   times and isochrones, sunshine field, LLM summary (Claude API and Bedrock) with
+   an evaluation set; forecast vs DWD observation check.
+3. **App (optional).** Expo app to TestFlight.
 
-## 11. Phases
+## 11. Open questions
 
-1. **Phase 1 – Python core.** Repo setup, CI (ruff, mypy, pytest), GeoNames
-   import, Open-Meteo client with batching and cache, daily model and notes,
-   clustering tree with tests, CLI `day` ranking. Docker locally.
-2. **Phase 2 – Map + first cloud step.** Web app with MapLibre (layers, markers,
-   hover details, gestures, day strip). AWS account bootstrap, Terraform base,
-   web app on S3 + CloudFront. Status: the web app runs locally against
-   `sunward serve`; the cloud step is open.
-3. **Phase 3 – Backend in the cloud.** Scheduled ingest Lambda → S3, API Lambda,
-   GitHub Actions deploy via OIDC, logs and alarm. Use on the phone via the
-   real URL.
-4. **Phase 4 – Value + optional app.** Real travel times and isochrones, sunshine
-   field, LLM summary (Claude API and Bedrock) with an evaluation set; forecast
-   vs DWD observation check. Optional: Expo app to TestFlight.
-
-Each cloud step adds a note in `docs/learning/`.
-
-## 12. Open questions
-
-- Region: the MVP covers the northern Alps and foreland (lon 8.9–13.9, lat
+- Region: the map covers the northern Alps and foreland (lon 8.9–13.9, lat
   46.75–48.85, towns ≥ 500). The whole Alps (~13,600 places) needs a paid
   Open-Meteo plan or fewer places ([ingest](architecture.md#ingest)).
 - Cluster similarity thresholds: absolute (2 h) or relative to daylight?
