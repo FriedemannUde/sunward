@@ -1,5 +1,5 @@
 {
   "run": {"model": "best_match", "reference_model": "dwd_icon_d2", "reference_run": "2026-12-11T09:00:00Z", "fetched_at": "2026-12-11T12:40:19.659697Z"},
   "dates": ["2026-12-11", "2026-12-12", "2026-12-13", "2026-12-14", "2026-12-15", "2026-12-16", "2026-12-17"],
-  "ingest": {"started_at": "2026-12-11T12:40:19.253037Z", "finished_at": "2026-12-11T12:44:56.017145Z", "places": 2373, "requests": {"open-meteo": 26}}
+  "ingest": {"started_at": "2026-12-11T12:59:43.940682Z", "finished_at": "2026-12-11T12:59:44.785033Z", "places": 2455, "requests": {"open-meteo": 3}}
 }
