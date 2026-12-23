@@ -173,7 +173,7 @@ API.
 1. **Cloud.** AWS account and Terraform base, web app on S3 + CloudFront,
    scheduled ingest Lambda → S3 with precomputed day maps and rankings for
    Munich ([design](architecture.md#cloud)), GitHub Actions deploy via OIDC, logs
-   and alarm. Use on the phone via the real URL.
+   and budget alarms ([cost control](architecture.md#cost-control)). Use on the phone via the real URL.
 2. **Value.** Similarity clustering, satellite and terrain layers, real travel
    times and isochrones, sunshine field, LLM summary (Claude API and Bedrock) with
    an evaluation set; forecast vs DWD observation check.

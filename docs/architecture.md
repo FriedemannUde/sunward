@@ -58,10 +58,10 @@ EventBridge ──► ingest (Lambda, Python) ──► Open-Meteo
   CloudFront, SSM Parameter Store, CloudWatch. No VPC, EC2, ECS or EKS.
 - All infrastructure in **Terraform** under `infra/`, state in S3.
 - Deploys from GitHub Actions via **OIDC**; no long-lived access keys.
-- Human access via IAM Identity Center; the root user only for account
-  bootstrap.
-- A budget alarm guards cost.
-- LLM access through the Claude API and Amazon Bedrock, behind one interface.
+- Human access via one IAM user with MFA and short-lived credentials; the root
+  user, also with MFA, only for account bootstrap.
+- LLM access through the Claude API and Amazon Bedrock, behind one interface,
+  called only by the ingest, never per visitor.
 
 The app must be reachable from a phone, run a scheduled pipeline and cost
 close to nothing for a single user. Serverless meets all three without
@@ -85,6 +85,32 @@ every visit.
 
 Free choice of the origin stays local: drive times depend on it, so it needs
 either the API or a set of files per origin.
+
+### Cost control
+
+The account must not be able to produce a large bill, whether from traffic,
+mistakes or stolen credentials. It runs in two phases:
+
+1. **AWS Free account plan.** AWS charges nothing; usage draws on credits. The
+   account closes when they are used up or after six months, which makes it a
+   hard cap. Nothing is lost: the data is in git and the infrastructure in
+   Terraform. Joining or creating an AWS Organization upgrades the account to
+   the paid plan, so IAM Identity Center, which needs one for account access,
+   does not fit.
+2. **Paid account plan with the CloudFront flat-rate Free plan** ($0 a month),
+   before the first phase ends. It includes 1 million requests and 100 GB a
+   month and has no overage charges; sustained excess may slow delivery. It is
+   not available to accounts on the Free account plan. It covers delivery only,
+   so everything else must stay unreachable from outside.
+
+In both phases:
+
+- No long-lived access keys: stolen credentials are the likeliest way to a
+  large bill.
+- Budget alarms at $1 and $5. They only warn: billing data lags by hours, so
+  they cannot stop spending.
+- No login and no custom rate limiting: the data is public, and neither would
+  lower the cost of static files under a flat rate.
 
 ## Data
 
