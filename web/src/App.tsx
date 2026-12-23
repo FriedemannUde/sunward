@@ -9,13 +9,11 @@ import {
   type TravelTimes,
   type UiText,
 } from "./api/client";
-import { DayStrip, type DayBest } from "./DayStrip";
+import { DayStrip } from "./DayStrip";
 import { Legend } from "./Legend";
 import { MapView } from "./MapView";
 import { Panel } from "./Panel";
 import { Formatter, fill } from "./text";
-
-const RANKING_LIMIT = 10;
 
 function initialDate(index: DayIndex): string {
   const today = new Date().toLocaleDateString("sv-SE"); // ISO date in local time
@@ -47,8 +45,7 @@ export function App() {
   const [maxDrive, setMaxDrive] = useState(120);
   const [day, setDay] = useState<DayMap | null>(null);
   const [travel, setTravel] = useState<TravelTimes | null>(null);
-  const [ranking, setRanking] = useState<DayRanking | null>(null);
-  const [week, setWeek] = useState<DayBest[]>([]);
+  const [rankings, setRankings] = useState<DayRanking[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
 
@@ -76,17 +73,8 @@ export function App() {
   }, [origin]);
 
   useEffect(() => {
-    if (!date || !origin) return;
-    return applyLatest(api.ranking(date, origin.id, maxDrive, RANKING_LIMIT), setRanking, setFailure);
-  }, [date, origin, maxDrive]);
-
-  useEffect(() => {
     if (!index || !origin) return;
-    return applyLatest(
-      Promise.all(index.dates.map((d) => api.ranking(d, origin.id, maxDrive, 1))),
-      (rankings) => setWeek(rankings.map((r) => ({ date: r.date, best: r.places[0] }))),
-      setFailure,
-    );
+    return applyLatest(api.rankings(index.dates, origin.id, maxDrive), setRankings, setFailure);
   }, [index, origin, maxDrive]);
 
   async function changeOrigin(query: string): Promise<void> {
@@ -113,7 +101,7 @@ export function App() {
         format={format}
         day={day}
         origin={origin}
-        ranking={ranking}
+        ranking={rankings.find((r) => r.date === date) ?? null}
         selected={selected}
         selectedMinutes={selected ? minutes[selected.place.id] : undefined}
         originError={originError}
@@ -131,7 +119,7 @@ export function App() {
           format={format}
         />
         <Legend format={format} day={day} />
-        <DayStrip format={format} week={week} selected={date} onSelect={setDate} />
+        <DayStrip format={format} rankings={rankings} selected={date} onSelect={setDate} />
       </main>
     </div>
   );

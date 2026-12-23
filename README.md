@@ -37,9 +37,17 @@ npm install
 npm run dev                                           # http://localhost:5173
 ```
 
+Without the API, as static files from Munich:
+
+```sh
+(cd backend && uv run sunward export)                 # stored forecast → out/
+(cd web && npm run static)                            # http://localhost:4173
+```
+
 | Path | Content |
 | --- | --- |
 | `data/` | Worktree of the `data` branch: the versioned data |
+| `out/` | Static files for the web app from `sunward export` (gitignored) |
 | `cache/` | Downloads and raw API responses (gitignored) |
 | `logs/audit.jsonl` | Every outgoing HTTP request (gitignored) |
 | `logs/claude-commands.jsonl` | Every shell command Claude Code runs (gitignored) |

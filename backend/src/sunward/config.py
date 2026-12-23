@@ -21,6 +21,8 @@ REGION = Region(west=8.9, south=46.75, east=13.9, north=48.85)
 # Place density: ~2,450 places, three ingests a day fit the Open-Meteo free tier.
 MIN_POPULATION = 500
 DEFAULT_ORIGIN = "München"
+MAX_DRIVE_HOURS = (1, 2, 3, 4)  # the choices the web app offers
+RANKING_LIMIT = 10
 
 
 class ConfigError(RuntimeError):
@@ -48,6 +50,11 @@ def data_dir() -> Path:
 def cache_dir() -> Path:
     """Re-creatable downloads and raw responses; gitignored."""
     return _directory("SUNWARD_CACHE_DIR", "cache")
+
+
+def export_dir() -> Path:
+    """Static files for the web app, served as they are; gitignored."""
+    return _directory("SUNWARD_EXPORT_DIR", "out")
 
 
 def audit_log() -> Path:

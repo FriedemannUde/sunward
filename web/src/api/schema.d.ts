@@ -327,7 +327,9 @@ export interface components {
         };
         /**
          * UiText
-         * @description German user-facing text of the web app; `{name}` marks a value to fill in.
+         * @description German user-facing text of the web app and the drive times it offers.
+         *
+         *     `{name}` marks a value to fill in.
          */
         UiText: {
             /** Locale */
@@ -342,6 +344,8 @@ export interface components {
             unknown_origin: string;
             /** Max Drive */
             max_drive: string;
+            /** Max Drive Hours */
+            max_drive_hours: number[];
             /** Hours */
             hours: string;
             /** Day Title */

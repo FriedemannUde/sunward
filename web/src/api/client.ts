@@ -37,16 +37,36 @@ async function load(url: string): Promise<unknown> {
   return response.json();
 }
 
-export const api = {
+const server = {
   text: () => get<UiText>("/v1/text"),
   origin: (query?: string) => get<Origin>("/v1/origin", query ? { query } : {}),
   days: () => get<DayIndex>("/v1/days"),
   travel: (origin: string) => get<TravelTimes>("/v1/travel", { origin }),
   dayMap: (date: string) => get<DayMap>(`/v1/days/${date}`),
-  ranking: (date: string, origin: string, maxDriveMinutes: number, limit: number) =>
-    get<DayRanking>(`/v1/days/${date}/ranking`, {
-      origin,
-      max_drive_minutes: maxDriveMinutes,
-      limit,
-    }),
+  rankings: (dates: string[], origin: string, maxDriveMinutes: number) =>
+    Promise.all(
+      dates.map((date) =>
+        get<DayRanking>(`/v1/days/${date}/ranking`, {
+          origin,
+          max_drive_minutes: maxDriveMinutes,
+        }),
+      ),
+    ),
 };
+
+/** The files of `sunward export`; they hold one origin. */
+const files: typeof server = {
+  text: () => get("/forecast/text.json"),
+  origin: () => get("/forecast/origin.json"),
+  days: () => get("/forecast/days.json"),
+  travel: () => get("/forecast/travel.json"),
+  dayMap: (date) => get(`/forecast/days/${date}.json`),
+  rankings: async (_dates, _origin, maxDriveMinutes) =>
+    (await get<DayRanking[]>("/forecast/rankings.json")).filter(
+      (r) => r.max_drive_minutes === maxDriveMinutes,
+    ),
+};
+
+const STATIC = import.meta.env.MODE === "static";
+export const api = STATIC ? files : server;
+export const ORIGIN_IS_FIXED = STATIC;

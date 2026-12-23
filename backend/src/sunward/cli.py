@@ -15,6 +15,7 @@ import typer
 
 from sunward import config, http, strings
 from sunward.cache import JsonCache
+from sunward.export import export
 from sunward.models import DayRanking, IngestSummary, Place, PlaceKind
 from sunward.places import curated_places, resolve_origin
 from sunward.ranking import rank_day
@@ -226,12 +227,24 @@ def day(
     except StoreError as e:
         raise _fail(str(e)) from None
 
-    ranking = rank_day(stored, start, max_minutes)
-    ranking = ranking.model_copy(update={"places": ranking.places[:limit]})
+    ranking = rank_day(stored, start, max_minutes, limit)
     if as_json:
         typer.echo(ranking.model_dump_json(indent=2))
     else:
         typer.echo(render(ranking, tz))
+
+
+@app.command("export")
+def export_files() -> None:
+    """Write the stored forecast as static files for the web app, from the default origin."""
+    try:
+        out_dir = config.export_dir()
+        written = export(config.data_dir(), out_dir)
+    except (StoreError, config.ConfigError) as e:
+        raise _fail(str(e)) from None
+    except LookupError as e:
+        raise _fail(f"default origin: {e}") from None
+    typer.echo(f"{len(written)} files -> {out_dir}")
 
 
 @app.command()

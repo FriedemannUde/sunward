@@ -2,6 +2,7 @@
 
 import datetime as dt
 
+from sunward import config
 from sunward.models import ForecastRun, Note, NoteKind, UiText
 
 WEEKDAYS = ("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So")
@@ -27,6 +28,7 @@ WEB = UiText(
     origin_placeholder="Startort",
     unknown_origin="Unbekannter Ort: {origin}",
     max_drive="max. Fahrzeit",
+    max_drive_hours=list(config.MAX_DRIVE_HOURS),
     hours="{hours} h",
     day_title="{weekday}, {date}",
     sunshine="Sonne",

@@ -180,7 +180,10 @@ class DayMap(Frozen):
 
 
 class UiText(Frozen):
-    """German user-facing text of the web app; `{name}` marks a value to fill in."""
+    """German user-facing text of the web app and the drive times it offers.
+
+    `{name}` marks a value to fill in.
+    """
 
     locale: str
     app_title: str
@@ -188,6 +191,7 @@ class UiText(Frozen):
     origin_placeholder: str
     unknown_origin: str
     max_drive: str
+    max_drive_hours: list[int]
     hours: str
     day_title: str
     sunshine: str

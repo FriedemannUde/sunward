@@ -53,10 +53,9 @@ def day_ranking(
     date: dt.date,
     origin: OriginQuery = config.DEFAULT_ORIGIN,
     max_drive_minutes: Annotated[int, Query(ge=0, le=24 * 60)] = 120,
-    limit: Annotated[int, Query(ge=1, le=100)] = 10,
+    limit: Annotated[int, Query(ge=1, le=100)] = config.RANKING_LIMIT,
 ) -> DayRanking:
-    ranking = rank_day(_day(date), _origin(origin), max_drive_minutes)
-    return ranking.model_copy(update={"places": ranking.places[:limit]})
+    return rank_day(_day(date), _origin(origin), max_drive_minutes, limit)
 
 
 def _day(date: dt.date) -> Day:

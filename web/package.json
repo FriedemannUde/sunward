@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
+    "static": "npm run build -- --mode static && vite preview",
     "check": "tsc --noEmit",
     "api": "uv run --directory ../backend sunward openapi > src/api/openapi.json && openapi-typescript src/api/openapi.json -o src/api/schema.d.ts"
   },
