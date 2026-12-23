@@ -46,7 +46,7 @@ EventBridge ──► ingest (Lambda, Python) ──► Open-Meteo
                        │
                        ├──► git branch `data`: places.json, days/index.json,
                        │    days/{date}/weather.json
-                       ▼  publish: day maps, rankings, texts
+                       ▼  publish: day maps, drive times, rankings, texts
                   S3 (private)
                        │
                        ▼
@@ -73,7 +73,8 @@ compute cost. The bucket is readable by CloudFront alone and the ingest Lambda
 has no public URL. The ingest runs the same Python functions as the local API
 and publishes their results for one origin, Munich:
 
-- **Day map**, one file per date: all places, rated.
+- **Day map**, one file per date: all places, rated, the same for every origin.
+- **Drive times**, one file: minutes to every place.
 - **Rankings**, one file for all dates and all drive times the UI offers. It
   serves the ranking list and the day strip, so a new day loads only its map
   and a new drive time loads nothing.
@@ -83,8 +84,8 @@ Files with a content hash in their name (scripts, styles, fonts) are cached
 for a year, data files for five minutes, and `index.html` is revalidated on
 every visit.
 
-Free choice of the origin stays local: drive times depend on it, so it needs
-either the API or a set of files per origin.
+Free choice of the origin stays local: it needs either the API or a drive time
+and a rankings file per origin.
 
 ### Cost control
 
@@ -261,9 +262,10 @@ MCP server over the same core functions is the right boundary.
 
 ```text
 GET /v1/text                             German UI text from `sunward.strings`
-GET /v1/origin?query=...                 start location from a name or lat,lon
+GET /v1/origin?query=...                 start location from a name, id or lat,lon
+GET /v1/travel?origin=...                drive times to all places, by place id
 GET /v1/days                             dates, model run, ingest
-GET /v1/days/{date}?origin=...           all places: values, sun share, note, drive time
+GET /v1/days/{date}                      all places: values, sun share, note
 GET /v1/days/{date}/ranking?origin=...   sunniest places within max_drive_minutes
 GET /v1/days/{date}/tree                 cluster merge tree (planned)
 GET /v1/days/{date}/overlay.png          sunshine field (planned)
@@ -272,8 +274,10 @@ GET /v1/days/{date}/summary?origin=...   summary text (planned)
 
 Every derived value, including the sun share that colors a marker, comes from
 the Python core, so the web app only renders. Responses are gzip-compressed;
-a day with all places is about 120 KB. Day endpoints are pure functions of the
-stored day files and the origin, which keeps them cacheable.
+a day with all places is about 120 KB. Each response depends only on the stored
+data and its own parameters, which keeps it cacheable. Weather depends on the
+day and drive times on the origin, so they are separate and the web app joins
+them by place id: a new origin reloads no weather, a new day no drive times.
 
 ### Web app
 

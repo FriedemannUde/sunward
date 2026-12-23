@@ -1,8 +1,9 @@
 """Travel times, estimated from straight-line distance."""
 
 import math
+from collections.abc import Iterable
 
-from sunward.models import Origin, Place, TravelTime
+from sunward.models import Origin, Place, TravelTime, TravelTimes
 
 EARTH_RADIUS_KM = 6371.0
 DETOUR_FACTOR = 1.35
@@ -22,4 +23,12 @@ def estimate(origin: Origin, place: Place) -> TravelTime:
     minutes = 0.0 if km < 1 else km * DETOUR_FACTOR / AVERAGE_SPEED_KMH * 60 + FIXED_OVERHEAD_MIN
     return TravelTime(
         origin_id=origin.id, place_id=place.id, minutes=round(minutes), source="estimate"
+    )
+
+
+def estimate_all(origin: Origin, places: Iterable[Place]) -> TravelTimes:
+    return TravelTimes(
+        origin_id=origin.id,
+        source="estimate",
+        minutes={place.id: estimate(origin, place).minutes for place in places},
     )

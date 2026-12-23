@@ -6,6 +6,7 @@ import {
   type DayMap,
   type DayRanking,
   type Origin,
+  type TravelTimes,
   type UiText,
 } from "./api/client";
 import { DayStrip, type DayBest } from "./DayStrip";
@@ -45,6 +46,7 @@ export function App() {
   const [originError, setOriginError] = useState<string | null>(null);
   const [maxDrive, setMaxDrive] = useState(120);
   const [day, setDay] = useState<DayMap | null>(null);
+  const [travel, setTravel] = useState<TravelTimes | null>(null);
   const [ranking, setRanking] = useState<DayRanking | null>(null);
   const [week, setWeek] = useState<DayBest[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -64,9 +66,14 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    if (!date || !origin) return;
-    return applyLatest(api.dayMap(date, origin.id), setDay, setFailure);
-  }, [date, origin]);
+    if (!date) return;
+    return applyLatest(api.dayMap(date), setDay, setFailure);
+  }, [date]);
+
+  useEffect(() => {
+    if (!origin) return;
+    return applyLatest(api.travel(origin.id), setTravel, setFailure);
+  }, [origin]);
 
   useEffect(() => {
     if (!date || !origin) return;
@@ -95,16 +102,20 @@ export function App() {
   }
 
   if (failure) return <p className="failure">{failure}</p>;
-  if (!format || !day || !date) return <p className="loading">…</p>;
+  if (!format || !day || !date || !origin) return <p className="loading">…</p>;
 
   const selected = day.places.find((p) => p.place.id === selectedId) ?? null;
+  // Until the drive times of a new origin arrive, those of the old one do not apply.
+  const minutes = travel?.origin_id === origin.id ? travel.minutes : {};
   return (
     <div className="app">
       <Panel
         format={format}
         day={day}
+        origin={origin}
         ranking={ranking}
         selected={selected}
+        selectedMinutes={selected ? minutes[selected.place.id] : undefined}
         originError={originError}
         maxDrive={maxDrive}
         onOrigin={changeOrigin}
@@ -112,7 +123,13 @@ export function App() {
         onSelect={setSelectedId}
       />
       <main className="stage">
-        <MapView day={day} selectedId={selectedId} onSelect={setSelectedId} format={format} />
+        <MapView
+          day={day}
+          origin={origin}
+          selectedId={selectedId}
+          onSelect={setSelectedId}
+          format={format}
+        />
         <Legend format={format} day={day} />
         <DayStrip format={format} week={week} selected={date} onSelect={setDate} />
       </main>

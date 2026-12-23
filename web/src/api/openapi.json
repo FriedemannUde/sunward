@@ -35,11 +35,11 @@
             "required": false,
             "schema": {
               "type": "string",
-              "description": "Place name or lat,lon",
+              "description": "Place name, place id or lat,lon",
               "default": "München",
               "title": "Query"
             },
-            "description": "Place name or lat,lon"
+            "description": "Place name, place id or lat,lon"
           }
         ],
         "responses": {
@@ -49,6 +49,49 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Origin"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/travel": {
+      "get": {
+        "summary": "Travel Times",
+        "description": "Drive times from the origin to every place, by place id.",
+        "operationId": "travel_times_v1_travel_get",
+        "parameters": [
+          {
+            "name": "origin",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "Place name, place id or lat,lon",
+              "default": "München",
+              "title": "Origin"
+            },
+            "description": "Place name, place id or lat,lon"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TravelTimes"
                 }
               }
             }
@@ -98,18 +141,6 @@
               "format": "date",
               "title": "Date"
             }
-          },
-          {
-            "name": "origin",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "description": "Place name or lat,lon",
-              "default": "München",
-              "title": "Origin"
-            },
-            "description": "Place name or lat,lon"
           }
         ],
         "responses": {
@@ -157,11 +188,11 @@
             "required": false,
             "schema": {
               "type": "string",
-              "description": "Place name or lat,lon",
+              "description": "Place name, place id or lat,lon",
               "default": "München",
               "title": "Origin"
             },
-            "description": "Place name or lat,lon"
+            "description": "Place name, place id or lat,lon"
           },
           {
             "name": "max_drive_minutes",
@@ -315,9 +346,6 @@
           "run": {
             "$ref": "#/components/schemas/ForecastRun"
           },
-          "origin": {
-            "$ref": "#/components/schemas/Origin"
-          },
           "daylight_h": {
             "type": "number",
             "title": "Daylight H"
@@ -335,12 +363,11 @@
         "required": [
           "date",
           "run",
-          "origin",
           "daylight_h",
           "places"
         ],
         "title": "DayMap",
-        "description": "All places of one date, rated for one origin, as the map shows them."
+        "description": "All places of one date, rated, as the map shows them."
       },
       "DayRanking": {
         "properties": {
@@ -361,7 +388,7 @@
           },
           "places": {
             "items": {
-              "$ref": "#/components/schemas/RatedPlace"
+              "$ref": "#/components/schemas/RankedPlace"
             },
             "type": "array",
             "title": "Places"
@@ -615,7 +642,7 @@
         ],
         "title": "PlaceKind"
       },
-      "RatedPlace": {
+      "RankedPlace": {
         "properties": {
           "place": {
             "$ref": "#/components/schemas/Place"
@@ -645,8 +672,36 @@
           "note",
           "travel"
         ],
+        "title": "RankedPlace"
+      },
+      "RatedPlace": {
+        "properties": {
+          "place": {
+            "$ref": "#/components/schemas/Place"
+          },
+          "weather": {
+            "$ref": "#/components/schemas/DailyWeather"
+          },
+          "sun_share": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Sun Share"
+          },
+          "note": {
+            "$ref": "#/components/schemas/Note"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "place",
+          "weather",
+          "sun_share",
+          "note"
+        ],
         "title": "RatedPlace",
-        "description": "A place's daily values with everything derived from them for one origin."
+        "description": "A place's daily values with everything derived from them."
       },
       "TravelTime": {
         "properties": {
@@ -681,6 +736,38 @@
           "source"
         ],
         "title": "TravelTime"
+      },
+      "TravelTimes": {
+        "properties": {
+          "origin_id": {
+            "type": "string",
+            "title": "Origin Id"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "estimate",
+              "routing"
+            ],
+            "title": "Source"
+          },
+          "minutes": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Minutes"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "origin_id",
+          "source",
+          "minutes"
+        ],
+        "title": "TravelTimes",
+        "description": "Drive times from one origin to every place, independent of the day."
       },
       "UiText": {
         "properties": {

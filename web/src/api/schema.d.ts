@@ -41,6 +41,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/travel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Travel Times
+         * @description Drive times from the origin to every place, by place id.
+         */
+        get: operations["travel_times_v1_travel_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/days": {
         parameters: {
             query?: never;
@@ -132,7 +152,7 @@ export interface components {
         };
         /**
          * DayMap
-         * @description All places of one date, rated for one origin, as the map shows them.
+         * @description All places of one date, rated, as the map shows them.
          */
         DayMap: {
             /**
@@ -141,7 +161,6 @@ export interface components {
              */
             date: string;
             run: components["schemas"]["ForecastRun"];
-            origin: components["schemas"]["Origin"];
             /** Daylight H */
             daylight_h: number;
             /** Places */
@@ -159,7 +178,7 @@ export interface components {
             /** Max Drive Minutes */
             max_drive_minutes: number;
             /** Places */
-            places: components["schemas"]["RatedPlace"][];
+            places: components["schemas"]["RankedPlace"][];
         };
         /**
          * ForecastRun
@@ -255,9 +274,18 @@ export interface components {
          * @enum {string}
          */
         PlaceKind: "town" | "peak" | "station";
+        /** RankedPlace */
+        RankedPlace: {
+            place: components["schemas"]["Place"];
+            weather: components["schemas"]["DailyWeather"];
+            /** Sun Share */
+            sun_share: number;
+            note: components["schemas"]["Note"];
+            travel: components["schemas"]["TravelTime"];
+        };
         /**
          * RatedPlace
-         * @description A place's daily values with everything derived from them for one origin.
+         * @description A place's daily values with everything derived from them.
          */
         RatedPlace: {
             place: components["schemas"]["Place"];
@@ -265,7 +293,6 @@ export interface components {
             /** Sun Share */
             sun_share: number;
             note: components["schemas"]["Note"];
-            travel: components["schemas"]["TravelTime"];
         };
         /** TravelTime */
         TravelTime: {
@@ -280,6 +307,23 @@ export interface components {
              * @enum {string}
              */
             source: "estimate" | "routing";
+        };
+        /**
+         * TravelTimes
+         * @description Drive times from one origin to every place, independent of the day.
+         */
+        TravelTimes: {
+            /** Origin Id */
+            origin_id: string;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "estimate" | "routing";
+            /** Minutes */
+            minutes: {
+                [key: string]: number;
+            };
         };
         /**
          * UiText
@@ -392,7 +436,7 @@ export interface operations {
     origin_v1_origin_get: {
         parameters: {
             query?: {
-                /** @description Place name or lat,lon */
+                /** @description Place name, place id or lat,lon */
                 query?: string;
             };
             header?: never;
@@ -408,6 +452,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Origin"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    travel_times_v1_travel_get: {
+        parameters: {
+            query?: {
+                /** @description Place name, place id or lat,lon */
+                origin?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TravelTimes"];
                 };
             };
             /** @description Validation Error */
@@ -443,10 +519,7 @@ export interface operations {
     };
     day_map_v1_days__date__get: {
         parameters: {
-            query?: {
-                /** @description Place name or lat,lon */
-                origin?: string;
-            };
+            query?: never;
             header?: never;
             path: {
                 date: string;
@@ -478,7 +551,7 @@ export interface operations {
     day_ranking_v1_days__date__ranking_get: {
         parameters: {
             query?: {
-                /** @description Place name or lat,lon */
+                /** @description Place name, place id or lat,lon */
                 origin?: string;
                 max_drive_minutes?: number;
                 limit?: number;
