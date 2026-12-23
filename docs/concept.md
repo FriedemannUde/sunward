@@ -78,6 +78,10 @@ Dark UI, single amber accent, Inter + Space Grotesk
   code (see §9).
 - **Left panel:** day title, place details on selection, ranking.
 - **Bottom strip:** seven days, each with the best sunshine value within reach.
+- **Phone:** map and day strip fill the screen, starting around the origin instead
+  of with the whole region. The panel follows on scrolling, by swiping the strip,
+  since a swipe on the map moves the map. Tapping a place scrolls its details into
+  view. No zoom buttons and no legend.
 - UI language German. Strings in one module for later i18n.
 
 ## 5. Domain model

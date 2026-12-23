@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ORIGIN_IS_FIXED, type DayMap, type DayRanking, type Origin, type RatedPlace } from "./api/client";
 import { fill, type Formatter } from "./text";
 import { sunColor } from "./theme";
@@ -119,12 +119,16 @@ type PlaceCardProps = {
 function PlaceCard({ format, rated, minutes, onClose }: PlaceCardProps) {
   const { text } = format;
   const { place, weather } = rated;
+  const card = useRef<HTMLElement>(null);
+  useEffect(() => {
+    card.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }, [place.id]);
   const meta = [
     place.elevation_m != null && fill(text.elevation, { elevation: place.elevation_m }),
     minutes != null && fill(text.drive, { duration: format.duration(minutes) }),
   ].filter(Boolean);
   return (
-    <section className="card">
+    <section className="card" ref={card}>
       <button className="close" onClick={onClose} aria-label="×">
         ×
       </button>
