@@ -22,6 +22,7 @@ import { ACCENT, DARK_TEXT, DARK_TEXT_FROM, LIGHT_TEXT, SUN_RAMP, SURFACE } from
 const FONT_REGULAR = ["Noto Sans Regular"];
 const FONT_BOLD = ["Noto Sans Bold"];
 const SOURCE = "places";
+const NEARBY_LON = 1.35; // degrees, about 100 km
 
 // MapLibre locates its worker next to its own module, which bundling moves.
 setWorkerUrl(workerUrl);
@@ -57,6 +58,15 @@ function placeBounds(day: DayMap): LngLatBounds {
   );
 }
 
+/** The part of the region around the origin that fills an upright phone screen. */
+function nearbyBounds(day: DayMap, origin: Origin): LngLatBounds {
+  const region = placeBounds(day);
+  return new LngLatBounds(
+    [origin.lon - NEARBY_LON, region.getSouth()],
+    [origin.lon + NEARBY_LON, region.getNorth()],
+  );
+}
+
 function toGeoJson(day: DayMap, format: Formatter): FeatureCollection<Point> {
   return {
     type: "FeatureCollection",
@@ -84,11 +94,13 @@ export function MapView({ day, origin, selectedId, onSelect, format }: Props) {
   selectedRef.current = selectedId;
 
   useEffect(() => {
+    // A small map starts closer and clusters finer to show regional differences.
+    const small = container.current!.clientWidth < 500;
     const m = new MapLibre({
       container: container.current!,
       style: BASEMAP_STYLE,
-      bounds: placeBounds(latest.current.day),
-      fitBoundsOptions: { padding: 40 },
+      bounds: small ? nearbyBounds(day, origin) : placeBounds(day),
+      fitBoundsOptions: { padding: small ? 0 : 40 },
       attributionControl: false,
     });
     map.current = m;
@@ -103,7 +115,7 @@ export function MapView({ day, origin, selectedId, onSelect, format }: Props) {
         type: "geojson",
         data: toGeoJson(day, format),
         cluster: true,
-        clusterRadius: 60,
+        clusterRadius: small ? 40 : 60,
         clusterMaxZoom: 11,
         clusterProperties: {
           share_sum: ["+", ["get", "share"]],
