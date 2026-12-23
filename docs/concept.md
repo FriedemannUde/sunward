@@ -141,7 +141,7 @@ hundred places, too slow in a client for thousands.
 | Satellite, terrain | MapTiler (free key) | |
 | Travel time | openrouteservice matrix + isochrones (free key) | Without routing: estimate `distance × 1.35 / 85 km/h + 12 min`, marked as estimate |
 | Observations (evaluation) | DWD open data, station sunshine duration | To measure forecast quality, see §10 |
-| Summary text | Claude API and Amazon Bedrock (small, fast model) | Strict schema; only supplied values |
+| Summary text | Claude API (small, fast model) | Strict schema; only supplied values |
 
 ## 8. Architecture
 
@@ -170,14 +170,10 @@ API.
 
 ## 10. Plans
 
-1. **Cloud.** AWS account and Terraform base, web app on S3 + CloudFront,
-   scheduled ingest Lambda → S3 with precomputed day maps and rankings for
-   Munich ([design](architecture.md#cloud)), GitHub Actions deploy via OIDC, logs
-   and budget alarms ([cost control](architecture.md#cost-control)). Use on the phone via the real URL.
-2. **Value.** Similarity clustering, satellite and terrain layers, real travel
-   times and isochrones, sunshine field, LLM summary (Claude API and Bedrock) with
+1. **Value.** Similarity clustering, satellite and terrain layers, real travel
+   times and isochrones, sunshine field, LLM summary (Claude API) with
    an evaluation set; forecast vs DWD observation check.
-3. **App (optional).** Expo app to TestFlight.
+2. **App (optional).** Expo app to TestFlight.
 
 ## 11. Open questions
 

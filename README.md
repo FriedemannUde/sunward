@@ -8,6 +8,8 @@ on a map, clustered by location, so you can scan a region and decide where to go
 
 ![Map with sunshine hours per place and the sunniest places within a two-hour drive](docs/assets/map.png)
 
+**Open it: <https://friedemannude.github.io/sunward/>**, updated three times a day.
+
 Made for weekend trips by car, for example from Munich into the Alps. The
 [concept](docs/concept.md) says what it does and what is planned, the
 [architecture](docs/architecture.md) how it is built.
@@ -18,14 +20,15 @@ Made for weekend trips by car, for example from Munich into the Alps. The
 cd backend
 uv sync
 uv run sunward data init                              # `data` branch → ../data
-uv run sunward places import                          # GeoNames → places.json, commit, push
-uv run sunward ingest                                 # Open-Meteo → day files, commit, push (~5 min)
+uv run sunward data pull                              # later: latest stored forecast
 uv run sunward day sa --from München --max-drive 2h   # add --json for agents
 uv run pytest && uv run ruff check . && uv run mypy src tests
 uv run sunward serve                                  # API, docs at http://127.0.0.1:8000/docs
 ```
 
-`places import` and `ingest` push to the [data ledger](docs/architecture.md#data-ledger).
+The forecast comes from the [data ledger](docs/architecture.md#data-ledger), which a
+scheduled workflow fills. `uv run sunward ingest` (Open-Meteo → day files, ~5 min) and
+`uv run sunward places import` (GeoNames → `places.json`) do it by hand and push.
 Without write access to this repository the push fails, but the data is stored
 locally.
 

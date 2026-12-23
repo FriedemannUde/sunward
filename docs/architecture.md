@@ -38,40 +38,36 @@ covers web and mobile but adds Dart as a third language.
 
 ## Cloud
 
-Planned:
+The app runs on **GitHub Pages** at <https://friedemannude.github.io/sunward/>,
+built and fed by **GitHub Actions** (`.github/workflows/pages.yml`):
 
 ```text
-                 3 × a day
-EventBridge ──► ingest (Lambda, Python) ──► Open-Meteo
-                       │
-                       ├──► git branch `data`: places.json, days/index.json,
-                       │    days/{date}/weather.json
-                       ▼  publish: day maps, drive times, rankings, texts
-                  S3 (private)
-                       │
-                       ▼
-                  CloudFront ──► web (React + MapLibre)
+3 × a day    ingest ──► Open-Meteo
+               │
+               ▼
+             git branch `data`
+               │
+push to main   ▼
+        ───► build: sunward export + web app ──► deploy: GitHub Pages
 ```
 
-- **AWS**, region `eu-central-1` (Frankfurt).
-- Serverless only: Lambda (ingest), EventBridge Scheduler, S3,
-  CloudFront, SSM Parameter Store, CloudWatch. No VPC, EC2, ECS or EKS.
-- All infrastructure in **Terraform** under `infra/`, state in S3.
-- Deploys from GitHub Actions via **OIDC**; no long-lived access keys.
-- Human access via one IAM user with MFA and short-lived credentials; the root
-  user, also with MFA, only for account bootstrap.
-- LLM access through the Claude API and Amazon Bedrock, behind one interface,
-  called only by the ingest, never per visitor.
+- The schedule runs all three jobs; a push to `main` publishes the stored
+  forecast without calling Open-Meteo. A failed ingest publishes nothing and
+  the site keeps its last forecast, labelled with its reference run.
+- Each job holds only the rights it needs: only `ingest` can write to the
+  repository, only `deploy` to Pages. They use the workflow's own short-lived
+  token, so no secret is stored.
+- LLM calls (planned) belong in the ingest, never per visitor.
 
-The app must be reachable from a phone, run a scheduled pipeline and cost
-close to nothing for a single user. Serverless meets all three without
-networking or servers to operate. Terraform rather than AWS CDK, because it
-works the same across AWS, GCP and Azure.
+The app must be reachable from a phone, run a scheduled pipeline and **must not
+be able to produce a bill**, whether from traffic, mistakes or stolen
+credentials. Pages and standard runners are free for public repositories, and
+Pages answers excess traffic by limiting the site, not by charging. Its soft
+limit is 100 GB a month. AWS, GCP and Azure do not fit: outside their
+time-limited free trials, budgets only warn and spending has no hard cap.
 
-Visitors only read static files; no request runs code, so traffic cannot cause
-compute cost. The bucket is readable by CloudFront alone and the ingest Lambda
-has no public URL. After the ingest, `sunward export` runs the same Python
-functions as the local API and writes their results for one origin, Munich:
+Visitors only read static files. `sunward export` runs the same Python functions
+as the local API and writes their results for one origin, Munich:
 
 - **Day map**, one file per date: all places, rated, the same for every origin.
 - **Drive times**, one file: minutes to every place.
@@ -80,38 +76,8 @@ functions as the local API and writes their results for one origin, Munich:
   and a new drive time loads nothing.
 - **Index and texts.**
 
-Files with a content hash in their name (scripts, styles, fonts) are cached
-for a year, data files for five minutes, and `index.html` is revalidated on
-every visit.
-
 Free choice of the origin stays local: it needs either the API or a drive time
 and a rankings file per origin.
-
-### Cost control
-
-The account must not be able to produce a large bill, whether from traffic,
-mistakes or stolen credentials. It runs in two phases:
-
-1. **AWS Free account plan.** AWS charges nothing; usage draws on credits. The
-   account closes when they are used up or after six months, which makes it a
-   hard cap. Nothing is lost: the data is in git and the infrastructure in
-   Terraform. Joining or creating an AWS Organization upgrades the account to
-   the paid plan, so IAM Identity Center, which needs one for account access,
-   does not fit.
-2. **Paid account plan with the CloudFront flat-rate Free plan** ($0 a month),
-   before the first phase ends. It includes 1 million requests and 100 GB a
-   month and has no overage charges; sustained excess may slow delivery. It is
-   not available to accounts on the Free account plan. It covers delivery only,
-   so everything else must stay unreachable from outside.
-
-In both phases:
-
-- No long-lived access keys: stolen credentials are the likeliest way to a
-  large bill.
-- Budget alarms at $1 and $5. They only warn: billing data lags by hours, so
-  they cannot stop spending.
-- No login and no custom rate limiting: the data is public, and neither would
-  lower the cost of static files under a flat rate.
 
 ## Data
 
@@ -153,7 +119,7 @@ The Open-Meteo free tier allows about 600 location-calls per minute, 5,000 per
 hour and 10,000 per day. Cost depends on places and ingest frequency, not on
 users. **Three ingests a day** fit, each after a model run is available: the 00 UTC run (early morning), the 06 UTC run (mid-morning) and
 the 12 UTC run (afternoon). Nobody plans on the 18 UTC run late in the
-evening, and nights are skipped. That is about 7,400 location-calls a day,
+evening, and nights are skipped. GitHub may start a scheduled run late. That is about 7,400 location-calls a day,
 about 5 minutes per ingest at the client's throttle. Ingesting on every
 ICON-D2 run (every 3 h) would exceed the daily budget; the whole Alps (about
 13,600 places) would need a paid plan.
@@ -209,25 +175,23 @@ data after a new run or refetch unchanged data.
 The **`data` branch** of this repository is the source of truth and audit
 trail for served data, with its own history separate from `main`.
 
-- Locally it is a git worktree at `data/` (`sunward data init`).
-  `sunward places import` and `sunward ingest` write there, commit and push
-  to `origin` without confirmation. The branch serves as a data store: code
+- Locally it is a git worktree at `data/` (`sunward data init`), brought up to
+  date with `sunward data pull`.
+  `sunward places import` and `sunward ingest` pull, write there, commit and
+  push to `origin` without confirmation. The branch serves as a data store: code
   fetches and computes its content, no model writes any of it, and it holds
   nothing a person could usefully check before the push. A failed push exits
   non-zero and the next run pushes the commits it left behind.
 - Files are JSON with one list element per line, sorted by id, so `git diff`
   shows exactly which places changed. `days/index.json` records each ingest:
   start and end time, place count and requests per source.
-- In the cloud, S3 and CloudFront hold only files derived from the branch: the
-  scheduled ingest commits and pushes to `data`, then publishes. It
-  needs write access to this repository (a deploy key or fine-grained token in
-  SSM).
+- The [published site](#cloud) holds only files derived from the branch.
 
 The data is small (one catalogue, seven day files of a few hundred KB),
 public, CC BY licensed and changes three times a day. Git gives it
 history, diffs and an audit trail at no cost. A separate branch keeps data
 commits out of the code history and can be squashed on its own or moved to a
-separate repository unchanged. S3 alone would have no visible history.
+separate repository unchanged.
 
 ### Audit log
 
@@ -245,6 +209,7 @@ The `sunward` CLI exposes every capability, with human-readable output and
 
 ```text
 sunward data init           # check out the `data` branch at data/
+sunward data pull           # latest stored forecast from `origin`
 sunward places import       # GeoNames → places.json, commit, push
 sunward places candidates --kind peak|town --min-elevation 1000   # CSV for review
 sunward ingest              # fetch forecasts, write day files, commit, push
@@ -286,7 +251,7 @@ them by place id: a new origin reloads no weather, a new day no drive times.
 `/v1` to `sunward serve`. `npm run api` regenerates `src/api/schema.d.ts` from
 `sunward openapi`; CI fails when the committed types are stale.
 
-`npm run static` builds and serves the variant for the cloud: it reads the files
+`npm run static` builds and serves the [published](#cloud) variant: it reads the files
 of `sunward export` instead of the API and has no field for the origin. Both
 variants share all code except the source of the data in `src/api/client.ts`.
 

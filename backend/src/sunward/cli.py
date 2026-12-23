@@ -25,6 +25,7 @@ from sunward.store import (
     StoreError,
     commit,
     init_ledger,
+    pull,
     push,
     read_day,
     read_index,
@@ -32,6 +33,8 @@ from sunward.store import (
     write_days,
     write_places,
 )
+
+log = logging.getLogger(__name__)
 
 app = typer.Typer(no_args_is_help=True, help="Find sunny places within reach.")
 places_app = typer.Typer(no_args_is_help=True, help="Manage the place catalogue.")
@@ -74,6 +77,14 @@ def _fail(message: str) -> typer.Exit:
     return typer.Exit(1)
 
 
+def _update(data_dir: Path) -> None:
+    """Start from the ledger's latest state, so the push at the end fast-forwards."""
+    try:
+        pull(data_dir)
+    except StoreError as e:
+        log.warning("continuing with the local ledger: %s", e)
+
+
 def _record(data_dir: Path, message: str) -> str:
     """Commit and push the ledger; the status suffix for the command's output line."""
     committed = commit(data_dir, message)
@@ -104,6 +115,19 @@ def init_data() -> None:
         raise _fail(str(e)) from None
 
 
+@data_app.command("pull")
+def pull_data() -> None:
+    """Fetch the latest stored forecast from the `data` branch."""
+    try:
+        data_dir = config.data_dir()
+        pulled = pull(data_dir)
+    except (StoreError, config.ConfigError) as e:
+        raise _fail(str(e)) from None
+    if not pulled:
+        raise _fail(f"{data_dir} has no remote; run `sunward data init`")
+    typer.echo(f"{data_dir} is up to date")
+
+
 @places_app.command("import")
 def import_places(
     min_population: Annotated[
@@ -120,6 +144,7 @@ def import_places(
         raise _fail(f"GeoNames import failed: {e}") from None
     places = [*towns, *curated_places()]
     data_dir = config.data_dir()
+    _update(data_dir)
     path = write_places(data_dir, places)
     countries = Counter(p.country_code for p in places)
     summary = ", ".join(f"{c} {n}" for c, n in sorted(countries.items(), key=lambda i: str(i[0])))
@@ -171,6 +196,7 @@ def place_candidates(
 def ingest() -> None:
     """Fetch the forecast for all places, write the day files, commit and push the ledger."""
     data_dir = config.data_dir()
+    _update(data_dir)
     places = _places()
     started_at = dt.datetime.now(dt.UTC)
     requests: Counter[str] = Counter()

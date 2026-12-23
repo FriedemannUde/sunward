@@ -19,12 +19,12 @@ them once settled.
   `web/node_modules` (declared in `web/package.json`).
 - No MCP servers for local work; agents use the
   [project CLI](docs/architecture.md#cli).
-- Infrastructure changes go through Terraform. No manual changes in the AWS
-  console except account bootstrap.
+- The [cloud](docs/architecture.md#cloud) is GitHub Actions and Pages. Add no
+  service that can charge without a hard cap.
 
 ## Safety
 
-- Secrets live in `.env` (local) and AWS SSM / GitHub secrets (cloud), never in Git.
+- Secrets live in `.env` (local) and GitHub secrets (cloud), never in Git.
 - Make every external request through `sunward.http.client`, so it lands in
   the [audit log](docs/architecture.md#audit-log). Fetch data through the CLI,
   not ad-hoc `curl` or scripts. Batch, cache and back off.

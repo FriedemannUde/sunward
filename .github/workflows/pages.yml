@@ -1,0 +1,86 @@
+name: Pages
+
+on:
+  schedule: # UTC, off the full hour, when GitHub delays or drops runs
+    - cron: "17 4,10,16 * * *"
+  push: # publishes the stored forecast
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  ingest:
+    if: github.event_name != 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write # pushes to the `data` branch
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/checkout@v5
+        with:
+          ref: data
+          path: data
+      - uses: astral-sh/setup-uv@v6
+        with:
+          working-directory: backend
+          enable-cache: true
+      - run: uv sync --locked --no-dev
+      - name: Commit as the workflow
+        run: |
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+      - run: uv run --no-dev sunward ingest
+
+  build:
+    needs: ingest
+    if: ${{ !cancelled() && needs.ingest.result != 'failure' }} # skipped on push
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/checkout@v5
+        with:
+          ref: data
+          path: data
+      - uses: astral-sh/setup-uv@v6
+        with:
+          working-directory: backend
+          enable-cache: true
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: uv run --locked --no-dev sunward export
+        working-directory: backend
+      - run: npm ci
+        working-directory: web
+      - run: npm run build -- --mode static
+        working-directory: web
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: web/dist
+
+  deploy:
+    needs: build
+    if: ${{ !cancelled() && needs.build.result == 'success' }} # also when ingest is skipped
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5
