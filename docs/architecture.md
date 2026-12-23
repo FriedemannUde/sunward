@@ -44,19 +44,17 @@ Planned:
                  3 × a day
 EventBridge ──► ingest (Lambda, Python) ──► Open-Meteo
                        │
-                       ▼
-       git branch `data`: places.json, days/index.json,
-       days/{date}/weather.json, tree.json, overlay.png
-                       │  publish (copy)
-                       ▼
-                  S3 + CloudFront
+                       ├──► git branch `data`: places.json, days/index.json,
+                       │    days/{date}/weather.json
+                       ▼  publish: day maps, rankings, texts
+                  S3 (private)
                        │
                        ▼
- web (React + MapLibre) ◄──► API (Lambda, FastAPI): travel times, summary
+                  CloudFront ──► web (React + MapLibre)
 ```
 
 - **AWS**, region `eu-central-1` (Frankfurt).
-- Serverless only: Lambda (API and ingest), EventBridge Scheduler, S3,
+- Serverless only: Lambda (ingest), EventBridge Scheduler, S3,
   CloudFront, SSM Parameter Store, CloudWatch. No VPC, EC2, ECS or EKS.
 - All infrastructure in **Terraform** under `infra/`, state in S3.
 - Deploys from GitHub Actions via **OIDC**; no long-lived access keys.
@@ -70,8 +68,23 @@ close to nothing for a single user. Serverless meets all three without
 networking or servers to operate. Terraform rather than AWS CDK, because it
 works the same across AWS, GCP and Azure.
 
-Lambda brings cold starts and package size limits. Serving day data as static
-files from S3 and CloudFront keeps the API Lambda small.
+Visitors only read static files; no request runs code, so traffic cannot cause
+compute cost. The bucket is readable by CloudFront alone and the ingest Lambda
+has no public URL. The ingest runs the same Python functions as the local API
+and publishes their results for one origin, Munich:
+
+- **Day map**, one file per date: all places, rated.
+- **Rankings**, one file for all dates and all drive times the UI offers. It
+  serves the ranking list and the day strip, so a new day loads only its map
+  and a new drive time loads nothing.
+- **Index and texts.**
+
+Files with a content hash in their name (scripts, styles, fonts) are cached
+for a year, data files for five minutes, and `index.html` is revalidated on
+every visit.
+
+Free choice of the origin stays local: drive times depend on it, so it needs
+either the API or a set of files per origin.
 
 ## Data
 
@@ -178,10 +191,10 @@ trail for served data, with its own history separate from `main`.
 - Files are JSON with one list element per line, sorted by id, so `git diff`
   shows exactly which places changed. `days/index.json` records each ingest:
   start and end time, place count and requests per source.
-- In the cloud, S3 and CloudFront deliver a copy of the branch and hold nothing
-  that is not in git: the scheduled ingest commits and pushes to `data`, then
-  publishes. It needs write access to this repository (a deploy key or
-  fine-grained token in SSM).
+- In the cloud, S3 and CloudFront hold only files derived from the branch: the
+  scheduled ingest commits and pushes to `data`, then publishes. It
+  needs write access to this repository (a deploy key or fine-grained token in
+  SSM).
 
 The data is small (one catalogue, seven day files of a few hundred KB),
 public, CC BY licensed and changes three times a day. Git gives it

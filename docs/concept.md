@@ -171,7 +171,8 @@ API.
 ## 10. Plans
 
 1. **Cloud.** AWS account and Terraform base, web app on S3 + CloudFront,
-   scheduled ingest Lambda → S3, API Lambda, GitHub Actions deploy via OIDC, logs
+   scheduled ingest Lambda → S3 with precomputed day maps and rankings for
+   Munich ([design](architecture.md#cloud)), GitHub Actions deploy via OIDC, logs
    and alarm. Use on the phone via the real URL.
 2. **Value.** Similarity clustering, satellite and terrain layers, real travel
    times and isochrones, sunshine field, LLM summary (Claude API and Bedrock) with
@@ -184,8 +185,5 @@ API.
   46.75–48.85, towns ≥ 500). The whole Alps (~13,600 places) needs a paid
   Open-Meteo plan or fewer places ([ingest](architecture.md#ingest)).
 - Cluster similarity thresholds: absolute (2 h) or relative to daylight?
-- Cloud delivery of day data: day endpoints behind CloudFront with caching per
-  origin, or derived values written as static files at ingest with only drive
-  times from the API?
 - Ranking sorts by most sunshine (to 0.1 h) within the drive limit, shorter
   drive first on ties. Should it weigh drive time ("sun per drive time")?
