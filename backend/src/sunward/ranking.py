@@ -3,23 +3,26 @@
 import statistics
 
 from sunward import daily, travel
-from sunward.models import Day, DayMap, DayRanking, Origin, PlaceDay, RatedPlace
+from sunward.models import Day, DayMap, DayRanking, Origin, PlaceDay, RankedPlace, RatedPlace
 
 
-def rate(entry: PlaceDay, origin: Origin) -> RatedPlace:
+def rate(entry: PlaceDay) -> RatedPlace:
     return RatedPlace(
         place=entry.place,
         weather=entry.weather,
         sun_share=daily.sun_share(entry.weather),
         note=daily.note(entry.weather),
-        travel=travel.estimate(origin, entry.place),
     )
 
 
 def rank_day(day: Day, origin: Origin, max_drive_minutes: int) -> DayRanking:
     """Most sunshine first (to 0.1 h, as stored); shorter drive breaks ties."""
-    rated = (rate(entry, origin) for entry in day.places)
-    ranked = [r for r in rated if r.travel.minutes <= max_drive_minutes]
+    timed = ((entry, travel.estimate(origin, entry.place)) for entry in day.places)
+    ranked = [
+        RankedPlace(**dict(rate(entry)), travel=time)
+        for entry, time in timed
+        if time.minutes <= max_drive_minutes
+    ]
     ranked.sort(key=lambda r: (-r.weather.sunshine_h, r.travel.minutes, r.place.name))
     return DayRanking(
         date=day.date,
@@ -30,12 +33,11 @@ def rank_day(day: Day, origin: Origin, max_drive_minutes: int) -> DayRanking:
     )
 
 
-def map_day(day: Day, origin: Origin) -> DayMap:
+def map_day(day: Day) -> DayMap:
     daylight = [entry.weather.daylight_h for entry in day.places]
     return DayMap(
         date=day.date,
         run=day.run,
-        origin=origin,
         daylight_h=statistics.median(daylight) if daylight else 0.0,
-        places=[rate(entry, origin) for entry in day.places],
+        places=[rate(entry) for entry in day.places],
     )

@@ -14,7 +14,7 @@ import {
 import "maplibre-gl/dist/maplibre-gl.css";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import { useEffect, useRef } from "react";
-import type { DayMap } from "./api/client";
+import type { DayMap, Origin } from "./api/client";
 import { BASEMAP_STYLE, strengthenBasemap } from "./basemap";
 import { fill, type Formatter } from "./text";
 import { ACCENT, DARK_TEXT, DARK_TEXT_FROM, LIGHT_TEXT, SUN_RAMP, SURFACE } from "./theme";
@@ -28,6 +28,7 @@ setWorkerUrl(workerUrl);
 
 type Props = {
   day: DayMap;
+  origin: Origin;
   selectedId: string | null;
   onSelect: (id: string | null) => void;
   format: Formatter;
@@ -74,10 +75,9 @@ function toGeoJson(day: DayMap, format: Formatter): FeatureCollection<Point> {
   };
 }
 
-export function MapView({ day, selectedId, onSelect, format }: Props) {
+export function MapView({ day, origin, selectedId, onSelect, format }: Props) {
   const container = useRef<HTMLDivElement>(null);
   const map = useRef<MapLibre | null>(null);
-  const origin = useRef<Marker | null>(null);
   const latest = useRef({ day, format, onSelect });
   latest.current = { day, format, onSelect };
   const selectedRef = useRef(selectedId);
@@ -260,14 +260,14 @@ export function MapView({ day, selectedId, onSelect, format }: Props) {
   useEffect(() => {
     const source = map.current?.getSource<GeoJSONSource>(SOURCE);
     source?.setData(toGeoJson(day, format));
-    const m = map.current!;
-    origin.current?.remove();
+  }, [day, format]);
+
+  useEffect(() => {
     const element = document.createElement("div");
     element.className = "origin-marker";
-    origin.current = new Marker({ element })
-      .setLngLat([day.origin.lon, day.origin.lat])
-      .addTo(m);
-  }, [day, format]);
+    const marker = new Marker({ element }).setLngLat([origin.lon, origin.lat]).addTo(map.current!);
+    return () => void marker.remove();
+  }, [origin]);
 
   useEffect(() => {
     const m = map.current;

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { DayMap, DayRanking, RatedPlace } from "./api/client";
+import type { DayMap, DayRanking, Origin, RatedPlace } from "./api/client";
 import { fill, type Formatter } from "./text";
 import { sunColor } from "./theme";
 
@@ -8,8 +8,10 @@ const DRIVE_HOURS = [1, 2, 3, 4];
 type Props = {
   format: Formatter;
   day: DayMap;
+  origin: Origin;
   ranking: DayRanking | null;
   selected: RatedPlace | null;
+  selectedMinutes: number | undefined;
   originError: string | null;
   maxDrive: number;
   onOrigin: (query: string) => void;
@@ -18,7 +20,7 @@ type Props = {
 };
 
 export function Panel(props: Props) {
-  const { format, day, ranking, selected } = props;
+  const { format, day, origin, ranking, selected, selectedMinutes } = props;
   const { text } = format;
   return (
     <aside className="panel">
@@ -28,11 +30,18 @@ export function Panel(props: Props) {
           {text.app_title}
         </div>
         <h1>{format.dayTitle(day.date)}</h1>
-        <p className="muted">{fill(text.origin, { origin: day.origin.name })}</p>
+        <p className="muted">{fill(text.origin, { origin: origin.name })}</p>
         <OriginForm {...props} />
       </header>
 
-      {selected && <PlaceCard format={format} rated={selected} onClose={() => props.onSelect(null)} />}
+      {selected && (
+        <PlaceCard
+          format={format}
+          rated={selected}
+          minutes={selectedMinutes}
+          onClose={() => props.onSelect(null)}
+        />
+      )}
 
       <section className="ranking">
         <div className="ranking-head">
@@ -100,12 +109,19 @@ function OriginForm({ format, originError, maxDrive, onOrigin, onMaxDrive }: Pro
   );
 }
 
-function PlaceCard({ format, rated, onClose }: { format: Formatter; rated: RatedPlace; onClose: () => void }) {
+type PlaceCardProps = {
+  format: Formatter;
+  rated: RatedPlace;
+  minutes: number | undefined;
+  onClose: () => void;
+};
+
+function PlaceCard({ format, rated, minutes, onClose }: PlaceCardProps) {
   const { text } = format;
-  const { place, weather, travel } = rated;
+  const { place, weather } = rated;
   const meta = [
     place.elevation_m != null && fill(text.elevation, { elevation: place.elevation_m }),
-    fill(text.drive, { duration: format.duration(travel.minutes) }),
+    minutes != null && fill(text.drive, { duration: format.duration(minutes) }),
   ].filter(Boolean);
   return (
     <section className="card">

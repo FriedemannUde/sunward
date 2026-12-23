@@ -6,6 +6,7 @@ export type DayMap = Schemas["DayMap"];
 export type DayRanking = Schemas["DayRanking"];
 export type RatedPlace = Schemas["RatedPlace"];
 export type ForecastRun = Schemas["ForecastRun"];
+export type TravelTimes = Schemas["TravelTimes"];
 export type UiText = Schemas["UiText"];
 export type Origin = Schemas["Origin"];
 
@@ -40,7 +41,8 @@ export const api = {
   text: () => get<UiText>("/v1/text"),
   origin: (query?: string) => get<Origin>("/v1/origin", query ? { query } : {}),
   days: () => get<DayIndex>("/v1/days"),
-  dayMap: (date: string, origin: string) => get<DayMap>(`/v1/days/${date}`, { origin }),
+  travel: (origin: string) => get<TravelTimes>("/v1/travel", { origin }),
+  dayMap: (date: string) => get<DayMap>(`/v1/days/${date}`),
   ranking: (date: string, origin: string, maxDriveMinutes: number, limit: number) =>
     get<DayRanking>(`/v1/days/${date}/ranking`, {
       origin,

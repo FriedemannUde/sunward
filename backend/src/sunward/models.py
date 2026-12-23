@@ -128,6 +128,14 @@ class TravelTime(Frozen):
     source: Literal["estimate", "routing"]
 
 
+class TravelTimes(Frozen):
+    """Drive times from one origin to every place, independent of the day."""
+
+    origin_id: str
+    source: Literal["estimate", "routing"]
+    minutes: dict[str, int]  # by place id
+
+
 class NoteKind(StrEnum):
     WET = "wet"
     GUSTY = "gusty"
@@ -142,12 +150,15 @@ class Note(Frozen):
 
 
 class RatedPlace(Frozen):
-    """A place's daily values with everything derived from them for one origin."""
+    """A place's daily values with everything derived from them."""
 
     place: Place
     weather: DailyWeather
     sun_share: float = Field(ge=0, le=1)
     note: Note
+
+
+class RankedPlace(RatedPlace):
     travel: TravelTime
 
 
@@ -156,15 +167,14 @@ class DayRanking(Frozen):
     run: ForecastRun
     origin: Origin
     max_drive_minutes: int
-    places: list[RatedPlace]
+    places: list[RankedPlace]
 
 
 class DayMap(Frozen):
-    """All places of one date, rated for one origin, as the map shows them."""
+    """All places of one date, rated, as the map shows them."""
 
     date: dt.date
     run: ForecastRun
-    origin: Origin
     daylight_h: Tenth  # median over places: the legend's possible sunshine
     places: list[RatedPlace]
 

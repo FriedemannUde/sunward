@@ -6,8 +6,8 @@ from typing import Annotated
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.gzip import GZipMiddleware
 
-from sunward import config, strings
-from sunward.models import Day, DayIndex, DayMap, DayRanking, Origin, UiText
+from sunward import config, strings, travel
+from sunward.models import Day, DayIndex, DayMap, DayRanking, Origin, Place, TravelTimes, UiText
 from sunward.places import resolve_origin
 from sunward.ranking import map_day, rank_day
 from sunward.store import StoreError, read_day, read_index, read_places
@@ -15,7 +15,7 @@ from sunward.store import StoreError, read_day, read_index, read_places
 app = FastAPI(title="Sunward", version="1")
 app.add_middleware(GZipMiddleware)
 
-OriginQuery = Annotated[str, Query(description="Place name or lat,lon")]
+OriginQuery = Annotated[str, Query(description="Place name, place id or lat,lon")]
 
 
 @app.get("/v1/text")
@@ -29,6 +29,12 @@ def origin(query: OriginQuery = config.DEFAULT_ORIGIN) -> Origin:
     return _origin(query)
 
 
+@app.get("/v1/travel")
+def travel_times(origin: OriginQuery = config.DEFAULT_ORIGIN) -> TravelTimes:
+    """Drive times from the origin to every place, by place id."""
+    return travel.estimate_all(_origin(origin), _places())
+
+
 @app.get("/v1/days")
 def days() -> DayIndex:
     try:
@@ -38,8 +44,8 @@ def days() -> DayIndex:
 
 
 @app.get("/v1/days/{date}")
-def day_map(date: dt.date, origin: OriginQuery = config.DEFAULT_ORIGIN) -> DayMap:
-    return map_day(_day(date), _origin(origin))
+def day_map(date: dt.date) -> DayMap:
+    return map_day(_day(date))
 
 
 @app.get("/v1/days/{date}/ranking")
@@ -64,8 +70,13 @@ def _day(date: dt.date) -> Day:
 
 def _origin(query: str) -> Origin:
     try:
-        return resolve_origin(read_places(config.data_dir()), query)
+        return resolve_origin(_places(), query)
     except LookupError as e:
         raise HTTPException(422, str(e)) from None
+
+
+def _places() -> tuple[Place, ...]:
+    try:
+        return read_places(config.data_dir())
     except StoreError as e:
         raise HTTPException(503, str(e)) from None
