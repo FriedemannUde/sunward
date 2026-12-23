@@ -1,20 +1,18 @@
-import type { RatedPlace } from "./api/client";
+import type { DayRanking } from "./api/client";
 import { fill, type Formatter } from "./text";
 import { sunColor } from "./theme";
 
-export type DayBest = { date: string; best: RatedPlace | undefined };
-
 type Props = {
   format: Formatter;
-  week: DayBest[];
+  rankings: DayRanking[];
   selected: string;
   onSelect: (date: string) => void;
 };
 
-export function DayStrip({ format, week, selected, onSelect }: Props) {
+export function DayStrip({ format, rankings, selected, onSelect }: Props) {
   return (
     <nav className="strip">
-      {week.map(({ date, best }) => (
+      {rankings.map(({ date, places: [best] }) => (
         <button key={date} className={date === selected ? "active" : ""} onClick={() => onSelect(date)}>
           <span className="strip-text">
             <strong>{format.date(date, { weekday: "short", day: "numeric" })}</strong>

@@ -1,9 +1,7 @@
 import { useState } from "react";
-import type { DayMap, DayRanking, Origin, RatedPlace } from "./api/client";
+import { ORIGIN_IS_FIXED, type DayMap, type DayRanking, type Origin, type RatedPlace } from "./api/client";
 import { fill, type Formatter } from "./text";
 import { sunColor } from "./theme";
-
-const DRIVE_HOURS = [1, 2, 3, 4];
 
 type Props = {
   format: Formatter;
@@ -85,16 +83,18 @@ function OriginForm({ format, originError, maxDrive, onOrigin, onMaxDrive }: Pro
         if (query.trim()) onOrigin(query.trim());
       }}
     >
-      <input
-        value={query}
-        placeholder={text.origin_placeholder}
-        aria-label={text.origin_placeholder}
-        onChange={(e) => setQuery(e.target.value)}
-      />
+      {!ORIGIN_IS_FIXED && (
+        <input
+          value={query}
+          placeholder={text.origin_placeholder}
+          aria-label={text.origin_placeholder}
+          onChange={(e) => setQuery(e.target.value)}
+        />
+      )}
       {originError && <p className="error">{originError}</p>}
       <div className="segmented" role="group" aria-label={text.max_drive}>
         <span>{text.max_drive}</span>
-        {DRIVE_HOURS.map((h) => (
+        {text.max_drive_hours.map((h) => (
           <button
             type="button"
             key={h}

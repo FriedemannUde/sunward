@@ -44,7 +44,7 @@ def test_render_shows_source_and_estimate_marker() -> None:
     origin = Origin(id="o", name="München", lat=48.137, lon=11.575)
     place = make_place("garmisch", 47.492, 11.095)
     day = make_day((place, make_weather("garmisch", sunshine_h=7.5)))
-    ranking = rank_day(day, origin, 120)
+    ranking = rank_day(day, origin, 120, 10)
     text = render(ranking, ZoneInfo("Europe/Berlin"))
     assert "Sa, 12.12.2026" in text
     assert "7,5 h" in text

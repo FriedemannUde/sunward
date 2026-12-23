@@ -70,8 +70,8 @@ works the same across AWS, GCP and Azure.
 
 Visitors only read static files; no request runs code, so traffic cannot cause
 compute cost. The bucket is readable by CloudFront alone and the ingest Lambda
-has no public URL. The ingest runs the same Python functions as the local API
-and publishes their results for one origin, Munich:
+has no public URL. After the ingest, `sunward export` runs the same Python
+functions as the local API and writes their results for one origin, Munich:
 
 - **Day map**, one file per date: all places, rated, the same for every origin.
 - **Drive times**, one file: minutes to every place.
@@ -249,6 +249,7 @@ sunward places import       # GeoNames → places.json, commit, push
 sunward places candidates --kind peak|town --min-elevation 1000   # CSV for review
 sunward ingest              # fetch forecasts, write day files, commit, push
 sunward day sa --from München --max-drive 2h [--json]
+sunward export              # static files for the web app, from Munich → out/
 sunward serve               # API on localhost:8000 for the web app
 sunward openapi             # OpenAPI schema, source of the web app's types
 ```
@@ -284,6 +285,10 @@ them by place id: a new origin reloads no weather, a new day no drive times.
 `web/` is a Vite app. `npm run dev` serves it on `localhost:5173` and proxies
 `/v1` to `sunward serve`. `npm run api` regenerates `src/api/schema.d.ts` from
 `sunward openapi`; CI fails when the committed types are stale.
+
+`npm run static` builds and serves the variant for the cloud: it reads the files
+of `sunward export` instead of the API and has no field for the origin. Both
+variants share all code except the source of the data in `src/api/client.ts`.
 
 The base map is the OpenFreeMap `dark` style (no key), with borders, water,
 motorways and place names drawn stronger for orientation. Markers are clustered

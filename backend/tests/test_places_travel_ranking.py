@@ -59,7 +59,7 @@ def test_estimate_at_origin_is_zero() -> None:
 def test_travel_times_match_the_ranking() -> None:
     places = [make_place("near", 48.0, 11.5), make_place("far", 47.4, 11.0)]
     times = travel.estimate_all(MUNICH, places)
-    ranking = rank_day(make_day(*((p, make_weather(p.id)) for p in places)), MUNICH, 24 * 60)
+    ranking = rank_day(make_day(*((p, make_weather(p.id)) for p in places)), MUNICH, 24 * 60, 10)
     assert times.origin_id == MUNICH.id
     assert times.minutes == {r.place.id: r.travel.minutes for r in ranking.places}
 
@@ -75,6 +75,7 @@ def test_rank_by_sunshine_then_drive_within_limit() -> None:
         (sunnier, make_weather("sunnier", sunshine_h=7.0)),
         (too_far, make_weather("toofar", sunshine_h=8.0)),
     )
-    ranking = rank_day(day, MUNICH, 120)
+    ranking = rank_day(day, MUNICH, 120, 10)
     assert [r.place.id for r in ranking.places] == ["sunnier", "near", "far"]
     assert ranking.run == day.run
+    assert [r.place.id for r in rank_day(day, MUNICH, 120, 1).places] == ["sunnier"]

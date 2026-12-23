@@ -795,6 +795,13 @@
             "type": "string",
             "title": "Max Drive"
           },
+          "max_drive_hours": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Max Drive Hours"
+          },
           "hours": {
             "type": "string",
             "title": "Hours"
@@ -903,6 +910,7 @@
           "origin_placeholder",
           "unknown_origin",
           "max_drive",
+          "max_drive_hours",
           "hours",
           "day_title",
           "sunshine",
@@ -928,7 +936,7 @@
           "notes"
         ],
         "title": "UiText",
-        "description": "German user-facing text of the web app; `{name}` marks a value to fill in."
+        "description": "German user-facing text of the web app and the drive times it offers.\n\n`{name}` marks a value to fill in."
       },
       "ValidationError": {
         "properties": {

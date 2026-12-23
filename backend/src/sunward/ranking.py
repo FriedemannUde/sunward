@@ -15,7 +15,7 @@ def rate(entry: PlaceDay) -> RatedPlace:
     )
 
 
-def rank_day(day: Day, origin: Origin, max_drive_minutes: int) -> DayRanking:
+def rank_day(day: Day, origin: Origin, max_drive_minutes: int, limit: int) -> DayRanking:
     """Most sunshine first (to 0.1 h, as stored); shorter drive breaks ties."""
     timed = ((entry, travel.estimate(origin, entry.place)) for entry in day.places)
     ranked = [
@@ -29,7 +29,7 @@ def rank_day(day: Day, origin: Origin, max_drive_minutes: int) -> DayRanking:
         run=day.run,
         origin=origin,
         max_drive_minutes=max_drive_minutes,
-        places=ranked,
+        places=ranked[:limit],
     )
 
 
