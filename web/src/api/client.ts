@@ -54,15 +54,17 @@ const server = {
     ),
 };
 
+const FORECAST = `${import.meta.env.BASE_URL}forecast`;
+
 /** The files of `sunward export`; they hold one origin. */
 const files: typeof server = {
-  text: () => get("/forecast/text.json"),
-  origin: () => get("/forecast/origin.json"),
-  days: () => get("/forecast/days.json"),
-  travel: () => get("/forecast/travel.json"),
-  dayMap: (date) => get(`/forecast/days/${date}.json`),
+  text: () => get(`${FORECAST}/text.json`),
+  origin: () => get(`${FORECAST}/origin.json`),
+  days: () => get(`${FORECAST}/days.json`),
+  travel: () => get(`${FORECAST}/travel.json`),
+  dayMap: (date) => get(`${FORECAST}/days/${date}.json`),
   rankings: async (_dates, _origin, maxDriveMinutes) =>
-    (await get<DayRanking[]>("/forecast/rankings.json")).filter(
+    (await get<DayRanking[]>(`${FORECAST}/rankings.json`)).filter(
       (r) => r.max_drive_minutes === maxDriveMinutes,
     ),
 };

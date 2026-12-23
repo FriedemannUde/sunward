@@ -1,6 +1,6 @@
 """The data ledger: JSON files in the `data` branch worktree.
 
-Layout, mirrored to S3:
+Layout:
 
     places.json                 place catalogue
     days/index.json             dates, model run, ingest summary
@@ -133,12 +133,24 @@ def commit(data_dir: Path, message: str) -> bool:
     return True
 
 
+def pull(data_dir: Path) -> bool:
+    """Fast-forward the ledger to `origin`; False if no remote."""
+    if not _has_origin(data_dir):
+        return False
+    _git(data_dir, "pull", "--quiet", "--ff-only", "origin", BRANCH)
+    return True
+
+
 def push(data_dir: Path) -> bool:
     """Push the ledger to `origin`, earlier unpushed commits included; False if no remote."""
-    if not (data_dir / ".git").exists() or "origin" not in _git(data_dir, "remote").split():
+    if not _has_origin(data_dir):
         return False
     _git(data_dir, "push", "--quiet", "origin", f"HEAD:refs/heads/{BRANCH}")
     return True
+
+
+def _has_origin(data_dir: Path) -> bool:
+    return (data_dir / ".git").exists() and "origin" in _git(data_dir, "remote").split()
 
 
 def _git(cwd: Path, *args: str) -> str:

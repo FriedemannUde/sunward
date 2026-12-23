@@ -11,6 +11,7 @@ from sunward.store import (
     StoreError,
     commit,
     init_ledger,
+    pull,
     push,
     read_day,
     read_index,
@@ -101,6 +102,30 @@ def test_ledger_commits_to_data_branch(tmp_path: Path) -> None:
     git(repo, "remote", "add", "origin", str(origin))
     assert push(data)
     assert git(origin, "log", "--format=%s", "data").splitlines()[0] == "Import places"
+
+
+def test_pull_takes_over_commits_from_elsewhere(tmp_path: Path) -> None:
+    origin, here, there = tmp_path / "origin.git", tmp_path / "here", tmp_path / "there"
+    git(tmp_path, "init", "--quiet", "--bare", "-b", "data", str(origin))
+    for clone in (here, there):
+        git(tmp_path, "clone", "--quiet", str(origin), str(clone))
+        git(clone, "config", "user.email", "test@example.com")
+        git(clone, "config", "user.name", "Test")
+    write_places(there, [make_place("a")])
+    commit(there, "first")
+    push(there)
+
+    assert pull(here)
+    assert [p.id for p in read_places(here)] == ["a"]
+    write_places(here, [make_place("b")])
+    commit(here, "second")
+    assert push(here)
+
+    write_places(there, [make_place("c")])
+    commit(there, "diverged")
+    with pytest.raises(StoreError):
+        pull(there)
+    assert [p.id for p in read_places(there)] == ["c"]
 
 
 def test_commit_without_ledger_is_a_no_op(tmp_path: Path) -> None:
