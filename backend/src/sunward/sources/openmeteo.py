@@ -6,6 +6,7 @@ Entries of older runs are removed when a new run is seen.
 """
 
 import datetime as dt
+import itertools
 import logging
 import time
 from collections.abc import Callable, Sequence
@@ -50,8 +51,11 @@ class OpenMeteoConfig:
     # The free tier allows ~600 location-calls per minute; stay below it.
     locations_per_minute: int = 500
     retry_delays_s: tuple[float, ...] = (5, 15, 60, 60)
+    # A failed connect sends no request and uses no quota, so it is retried more often.
+    connect_retry_delays_s: tuple[float, ...] = (5, 5, 15, 15, 30, 30, 60, 60)
     max_retry_after_s: float = 120
     timeout_s: float = 60
+    connect_timeout_s: float = 5
 
 
 class _Daily(BaseModel):
@@ -223,19 +227,23 @@ class OpenMeteoClient:
         return params
 
     def _get(self, url: str, params: dict[str, str], *, locations: int) -> httpx.Response:
-        delays = self.config.retry_delays_s
-        for attempt in range(len(delays) + 1):
+        timeout = httpx.Timeout(self.config.timeout_s, connect=self.config.connect_timeout_s)
+        retries = iter(self.config.retry_delays_s)
+        connect_retries = iter(self.config.connect_retry_delays_s)
+        for attempt in itertools.count(1):
             self._throttle(locations)
             try:
                 response = self.http.get(
                     url,
                     params=params,
-                    timeout=self.config.timeout_s,
+                    timeout=timeout,
                     follow_redirects=True,
                 )
             except httpx.TransportError as e:
                 problem = type(e).__name__
                 retry_after = None
+                connecting = isinstance(e, httpx.ConnectTimeout | httpx.ConnectError)
+                delay = next(connect_retries if connecting else retries, None)
             else:
                 if response.is_success:
                     return response
@@ -243,9 +251,10 @@ class OpenMeteoClient:
                     raise OpenMeteoError(f"HTTP {response.status_code}: {_reason(response)}")
                 problem = f"HTTP {response.status_code}"
                 retry_after = _retry_after(response)
-            if attempt == len(delays):
-                raise OpenMeteoError(f"giving up after {attempt + 1} attempts: {problem}")
-            delay = max(delays[attempt], min(retry_after or 0, self.config.max_retry_after_s))
+                delay = next(retries, None)
+            if delay is None:
+                raise OpenMeteoError(f"giving up after {attempt} attempts: {problem}")
+            delay = max(delay, min(retry_after or 0, self.config.max_retry_after_s))
             log.warning("open-meteo %s; retrying in %.0f s", problem, delay)
             self._sleep(delay)
         raise AssertionError("unreachable")

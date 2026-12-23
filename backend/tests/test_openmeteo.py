@@ -8,6 +8,7 @@ import httpx
 import pytest
 from conftest import make_place
 
+from sunward import http
 from sunward.cache import JsonCache
 from sunward.models import Place
 from sunward.sources.openmeteo import (
@@ -185,6 +186,47 @@ def test_gives_up_after_retries(tmp_path: Path) -> None:
     c, _ = client(FakeApi(failures=[429, 429, 429]), tmp_path, retry_delays_s=(1, 1))
     with pytest.raises(OpenMeteoError, match="giving up"):
         c.daily(places(1))
+
+
+class FlakyConnect:
+    """Fails to connect `failures` times, then answers from the API."""
+
+    def __init__(self, api: FakeApi, failures: int) -> None:
+        self.api = api
+        self.failures = failures
+        self.timeouts: list[dict[str, float]] = []
+
+    def __call__(self, request: httpx.Request) -> httpx.Response:
+        self.timeouts.append(request.extensions["timeout"])
+        if self.failures:
+            self.failures -= 1
+            raise httpx.ConnectTimeout("timed out", request=request)
+        return self.api(request)
+
+
+def test_failed_connects_have_their_own_retries(tmp_path: Path) -> None:
+    flaky = FlakyConnect(FakeApi(failures=[429]), failures=3)
+    c, sleeps = client(flaky, tmp_path, retry_delays_s=(7,), connect_retry_delays_s=(1, 2, 3))
+    assert len(c.daily(places(1)).weather) == 2
+    assert sleeps == [1, 2, 3, 7]
+
+
+def test_gives_up_when_connecting_keeps_failing(tmp_path: Path) -> None:
+    flaky = FlakyConnect(FakeApi(), failures=3)
+    c, _ = client(flaky, tmp_path, connect_retry_delays_s=(1, 1))
+    with pytest.raises(OpenMeteoError, match="giving up after 3 attempts: ConnectTimeout"):
+        c.daily(places(1))
+
+
+def test_connecting_times_out_sooner_than_the_answer(tmp_path: Path) -> None:
+    flaky = FlakyConnect(FakeApi(), failures=0)
+    client(flaky, tmp_path)[0].daily(places(1))
+    assert {(t["connect"], t["read"]) for t in flaky.timeouts} == {(5, 60)}
+
+
+def test_connection_outlives_the_pause_between_batches() -> None:
+    config = OpenMeteoConfig()
+    assert config.batch_size * 60 / config.locations_per_minute < http.KEEPALIVE_S
 
 
 def test_client_error_is_not_retried(tmp_path: Path) -> None:
