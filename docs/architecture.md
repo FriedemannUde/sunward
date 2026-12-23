@@ -44,34 +44,73 @@ Planned:
                  3 × a day
 EventBridge ──► ingest (Lambda, Python) ──► Open-Meteo
                        │
-                       ▼
-       git branch `data`: places.json, days/index.json,
-       days/{date}/weather.json, tree.json, overlay.png
-                       │  publish (copy)
-                       ▼
-                  S3 + CloudFront
+                       ├──► git branch `data`: places.json, days/index.json,
+                       │    days/{date}/weather.json
+                       ▼  publish: day maps, rankings, texts
+                  S3 (private)
                        │
                        ▼
- web (React + MapLibre) ◄──► API (Lambda, FastAPI): travel times, summary
+                  CloudFront ──► web (React + MapLibre)
 ```
 
 - **AWS**, region `eu-central-1` (Frankfurt).
-- Serverless only: Lambda (API and ingest), EventBridge Scheduler, S3,
+- Serverless only: Lambda (ingest), EventBridge Scheduler, S3,
   CloudFront, SSM Parameter Store, CloudWatch. No VPC, EC2, ECS or EKS.
 - All infrastructure in **Terraform** under `infra/`, state in S3.
 - Deploys from GitHub Actions via **OIDC**; no long-lived access keys.
-- Human access via IAM Identity Center; the root user only for account
-  bootstrap.
-- A budget alarm guards cost.
-- LLM access through the Claude API and Amazon Bedrock, behind one interface.
+- Human access via one IAM user with MFA and short-lived credentials; the root
+  user, also with MFA, only for account bootstrap.
+- LLM access through the Claude API and Amazon Bedrock, behind one interface,
+  called only by the ingest, never per visitor.
 
 The app must be reachable from a phone, run a scheduled pipeline and cost
 close to nothing for a single user. Serverless meets all three without
 networking or servers to operate. Terraform rather than AWS CDK, because it
 works the same across AWS, GCP and Azure.
 
-Lambda brings cold starts and package size limits. Serving day data as static
-files from S3 and CloudFront keeps the API Lambda small.
+Visitors only read static files; no request runs code, so traffic cannot cause
+compute cost. The bucket is readable by CloudFront alone and the ingest Lambda
+has no public URL. The ingest runs the same Python functions as the local API
+and publishes their results for one origin, Munich:
+
+- **Day map**, one file per date: all places, rated.
+- **Rankings**, one file for all dates and all drive times the UI offers. It
+  serves the ranking list and the day strip, so a new day loads only its map
+  and a new drive time loads nothing.
+- **Index and texts.**
+
+Files with a content hash in their name (scripts, styles, fonts) are cached
+for a year, data files for five minutes, and `index.html` is revalidated on
+every visit.
+
+Free choice of the origin stays local: drive times depend on it, so it needs
+either the API or a set of files per origin.
+
+### Cost control
+
+The account must not be able to produce a large bill, whether from traffic,
+mistakes or stolen credentials. It runs in two phases:
+
+1. **AWS Free account plan.** AWS charges nothing; usage draws on credits. The
+   account closes when they are used up or after six months, which makes it a
+   hard cap. Nothing is lost: the data is in git and the infrastructure in
+   Terraform. Joining or creating an AWS Organization upgrades the account to
+   the paid plan, so IAM Identity Center, which needs one for account access,
+   does not fit.
+2. **Paid account plan with the CloudFront flat-rate Free plan** ($0 a month),
+   before the first phase ends. It includes 1 million requests and 100 GB a
+   month and has no overage charges; sustained excess may slow delivery. It is
+   not available to accounts on the Free account plan. It covers delivery only,
+   so everything else must stay unreachable from outside.
+
+In both phases:
+
+- No long-lived access keys: stolen credentials are the likeliest way to a
+  large bill.
+- Budget alarms at $1 and $5. They only warn: billing data lags by hours, so
+  they cannot stop spending.
+- No login and no custom rate limiting: the data is public, and neither would
+  lower the cost of static files under a flat rate.
 
 ## Data
 
@@ -178,10 +217,10 @@ trail for served data, with its own history separate from `main`.
 - Files are JSON with one list element per line, sorted by id, so `git diff`
   shows exactly which places changed. `days/index.json` records each ingest:
   start and end time, place count and requests per source.
-- In the cloud, S3 and CloudFront deliver a copy of the branch and hold nothing
-  that is not in git: the scheduled ingest commits and pushes to `data`, then
-  publishes. It needs write access to this repository (a deploy key or
-  fine-grained token in SSM).
+- In the cloud, S3 and CloudFront hold only files derived from the branch: the
+  scheduled ingest commits and pushes to `data`, then publishes. It
+  needs write access to this repository (a deploy key or fine-grained token in
+  SSM).
 
 The data is small (one catalogue, seven day files of a few hundred KB),
 public, CC BY licensed and changes three times a day. Git gives it
