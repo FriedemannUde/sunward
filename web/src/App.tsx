@@ -21,6 +21,22 @@ function initialDate(index: DayIndex): string {
   return index.dates.find((d) => d >= today) ?? index.dates[0];
 }
 
+/** Hand over a response unless the effect that asked for it was cleaned up; returns the cleanup. */
+function applyLatest<T>(
+  response: Promise<T>,
+  apply: (value: T) => void,
+  fail: (message: string) => void,
+): () => void {
+  let current = true;
+  response.then(
+    (value) => current && apply(value),
+    (e: unknown) => current && fail(String(e)),
+  );
+  return () => {
+    current = false;
+  };
+}
+
 export function App() {
   const [text, setText] = useState<UiText | null>(null);
   const [index, setIndex] = useState<DayIndex | null>(null);
@@ -49,21 +65,21 @@ export function App() {
 
   useEffect(() => {
     if (!date || !origin) return;
-    api.dayMap(date, origin.id).then(setDay, (e: unknown) => setFailure(String(e)));
+    return applyLatest(api.dayMap(date, origin.id), setDay, setFailure);
   }, [date, origin]);
 
   useEffect(() => {
     if (!date || !origin) return;
-    api.ranking(date, origin.id, maxDrive, RANKING_LIMIT).then(setRanking, (e: unknown) =>
-      setFailure(String(e)),
-    );
+    return applyLatest(api.ranking(date, origin.id, maxDrive, RANKING_LIMIT), setRanking, setFailure);
   }, [date, origin, maxDrive]);
 
   useEffect(() => {
     if (!index || !origin) return;
-    Promise.all(index.dates.map((d) => api.ranking(d, origin.id, maxDrive, 1)))
-      .then((rankings) => setWeek(rankings.map((r) => ({ date: r.date, best: r.places[0] }))))
-      .catch((e: unknown) => setFailure(String(e)));
+    return applyLatest(
+      Promise.all(index.dates.map((d) => api.ranking(d, origin.id, maxDrive, 1))),
+      (rankings) => setWeek(rankings.map((r) => ({ date: r.date, best: r.places[0] }))),
+      setFailure,
+    );
   }, [index, origin, maxDrive]);
 
   async function changeOrigin(query: string): Promise<void> {
