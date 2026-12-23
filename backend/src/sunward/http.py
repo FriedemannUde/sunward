@@ -17,6 +17,8 @@ from typing import Any
 import httpx
 
 USER_AGENT = "sunward/0.1"
+# Longer than the pauses of a throttled client, so that its requests share a connection.
+KEEPALIVE_S = 60
 _SECRET = re.compile(r"key|token|secret|password|signature", re.IGNORECASE)
 
 
@@ -78,7 +80,6 @@ def client(
     transport: httpx.BaseTransport | None = None,
 ) -> httpx.Client:
     """An HTTP client for one external source; `counts` tallies requests per source."""
-    audit = AuditTransport(
-        transport or httpx.HTTPTransport(), log, source, Counter() if counts is None else counts
-    )
+    transport = transport or httpx.HTTPTransport(limits=httpx.Limits(keepalive_expiry=KEEPALIVE_S))
+    audit = AuditTransport(transport, log, source, Counter() if counts is None else counts)
     return httpx.Client(transport=audit, headers={"User-Agent": USER_AGENT})
