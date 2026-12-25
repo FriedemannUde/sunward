@@ -1,6 +1,6 @@
 {
   "date": "2026-12-31",
-  "run": {"model": "best_match", "reference_model": "dwd_icon_d2", "reference_run": "2026-12-25T09:00:00Z", "fetched_at": "2026-12-25T11:11:46.110694Z"},
+  "run": {"model": "best_match", "reference_model": "dwd_icon_d2", "reference_run": "2026-12-25T09:00:00Z", "fetched_at": "2026-12-25T11:34:16.471533Z"},
   "weather": [
     {"place_id": "alpspitze", "date": "2026-12-31", "sunshine_h": 0.0, "daylight_h": 8.5, "tmax_c": -10, "tmin_c": -14, "precipitation_mm": 3.6, "precipitation_h": 13, "gust_max_kmh": 70},
     {"place_id": "axamer-lizum", "date": "2026-12-31", "sunshine_h": 2.0, "daylight_h": 8.5, "tmax_c": -4, "tmin_c": -8, "precipitation_mm": 1.4, "precipitation_h": 8, "gust_max_kmh": 31},
