@@ -4,7 +4,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
-from conftest import RUN, make_place, make_weather
+from conftest import RUN, make_forecast, make_place
 
 from sunward.models import Forecast, IngestSummary
 from sunward.store import (
@@ -14,6 +14,7 @@ from sunward.store import (
     pull,
     push,
     read_day,
+    read_hours,
     read_index,
     read_places,
     write_days,
@@ -27,10 +28,7 @@ SUMMARY = IngestSummary(
 
 
 def forecast(*dates: dt.date) -> Forecast:
-    weather = [
-        make_weather(pid).model_copy(update={"date": d}) for d in dates for pid in ("b", "a")
-    ]
-    return Forecast(run=RUN, weather=weather)
+    return make_forecast(("b", "a"), *dates)
 
 
 def test_write_and_read_days(tmp_path: Path) -> None:
@@ -44,12 +42,20 @@ def test_write_and_read_days(tmp_path: Path) -> None:
     assert [(e.place.id, e.weather.date) for e in day.places] == [("a", SUN), ("b", SUN)]
 
 
+def test_hours_are_read_by_place_in_date_order(tmp_path: Path) -> None:
+    write_days(tmp_path, forecast(SUN, SAT), SUMMARY)
+    stored = read_hours(tmp_path, [SAT, SUN])
+    assert set(stored) == {"a", "b"}
+    assert [(h.place_id, h.date) for h in stored["a"]] == [("a", SAT), ("a", SUN)]
+
+
 def test_files_have_one_row_per_line_sorted_by_id(tmp_path: Path) -> None:
     write_places(tmp_path, [make_place("b"), make_place("a")])
     write_days(tmp_path, forecast(SAT), SUMMARY)
-    weather = (tmp_path / "days" / "2026-12-12" / "weather.json").read_text()
-    rows = [line for line in weather.splitlines() if '"place_id"' in line]
-    assert [json.loads(r.rstrip(","))["place_id"] for r in rows] == ["a", "b"]
+    for name in ("weather.json", "hours.json"):
+        lines = (tmp_path / "days" / "2026-12-12" / name).read_text().splitlines()
+        rows = [line for line in lines if '"place_id"' in line]
+        assert [json.loads(r.rstrip(","))["place_id"] for r in rows] == ["a", "b"]
     places = (tmp_path / "places.json").read_text().splitlines()
     assert sum('"id"' in line for line in places) == 2
 

@@ -1,5 +1,13 @@
 import { useEffect, useRef, useState } from "react";
-import { ORIGIN_IS_FIXED, type DayMap, type DayRanking, type Origin, type RatedPlace } from "./api/client";
+import {
+  ORIGIN_IS_FIXED,
+  type DayMap,
+  type DayRanking,
+  type Hour,
+  type Origin,
+  type RatedPlace,
+} from "./api/client";
+import { HourStrip } from "./HourStrip";
 import { fill, type Formatter } from "./text";
 import { sunColor } from "./theme";
 
@@ -10,6 +18,7 @@ type Props = {
   ranking: DayRanking | null;
   selected: RatedPlace | null;
   selectedMinutes: number | undefined;
+  selectedHours: Hour[] | undefined;
   originError: string | null;
   maxDrive: number;
   onOrigin: (query: string) => void;
@@ -37,6 +46,7 @@ export function Panel(props: Props) {
           format={format}
           rated={selected}
           minutes={selectedMinutes}
+          hours={props.selectedHours}
           onClose={() => props.onSelect(null)}
         />
       )}
@@ -113,10 +123,11 @@ type PlaceCardProps = {
   format: Formatter;
   rated: RatedPlace;
   minutes: number | undefined;
+  hours: Hour[] | undefined;
   onClose: () => void;
 };
 
-function PlaceCard({ format, rated, minutes, onClose }: PlaceCardProps) {
+function PlaceCard({ format, rated, minutes, hours, onClose }: PlaceCardProps) {
   const { text } = format;
   const { place, weather } = rated;
   const card = useRef<HTMLElement>(null);
@@ -166,6 +177,7 @@ function PlaceCard({ format, rated, minutes, onClose }: PlaceCardProps) {
         </div>
       </dl>
       <p className="note">{format.note(rated)}</p>
+      <HourStrip key={weather.date} format={format} date={weather.date} hours={hours} />
     </section>
   );
 }

@@ -6,6 +6,7 @@
   --text: #eef2f6;
   --muted: #95a0ad;
   --accent: #ffc94d;
+  --rain: #6db8f2;
   font-family: Inter, system-ui, sans-serif;
   color: var(--text);
   background: var(--bg);
@@ -165,6 +166,95 @@ h3,
 
 .card .note {
   margin-top: 12px;
+}
+
+.hours {
+  margin-top: 14px;
+}
+
+.hours h3 {
+  font-size: 0.85rem;
+}
+
+/* Its height is fixed, so the card does not grow when the hours arrive. */
+.hours ol {
+  position: relative;
+  display: flex;
+  height: 138px;
+  margin: 8px -16px 0;
+  padding: 0 10px;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  scroll-padding-left: 10px;
+  list-style: none;
+}
+
+.hours li {
+  scroll-snap-align: start;
+  display: grid;
+  flex: 0 0 60px;
+  align-content: start;
+  justify-items: center;
+  gap: 5px;
+  padding: 6px 0;
+  border-radius: 10px;
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+
+.hours li.current {
+  background: var(--line);
+}
+
+.hours strong {
+  font-size: 1rem;
+}
+
+.hours p {
+  font-size: 0.75rem;
+}
+
+.rain {
+  color: var(--rain);
+}
+
+.sky {
+  width: 32px;
+  height: 32px;
+  fill: none;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.sky-sun {
+  fill: var(--accent);
+  stroke: var(--accent);
+}
+
+.sky-moon {
+  fill: #cdd6e4;
+}
+
+.sky-cloud {
+  fill: #a9b4c2;
+}
+
+.sky-fog {
+  stroke: #a9b4c2;
+}
+
+.sky-rain {
+  stroke: var(--rain);
+}
+
+.sky-snow {
+  stroke: #fff;
+  stroke-width: 3;
+}
+
+.sky-bolt {
+  fill: var(--accent);
 }
 
 .close {

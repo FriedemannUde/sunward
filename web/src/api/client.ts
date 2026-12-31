@@ -4,6 +4,8 @@ type Schemas = components["schemas"];
 export type DayIndex = Schemas["DayIndex"];
 export type DayMap = Schemas["DayMap"];
 export type DayRanking = Schemas["DayRanking"];
+export type Hour = Schemas["Hour"];
+export type PlaceHours = Schemas["PlaceHours"];
 export type RatedPlace = Schemas["RatedPlace"];
 export type ForecastRun = Schemas["ForecastRun"];
 export type TravelTimes = Schemas["TravelTimes"];
@@ -43,6 +45,7 @@ const server = {
   days: () => get<DayIndex>("/v1/days"),
   travel: (origin: string) => get<TravelTimes>("/v1/travel", { origin }),
   dayMap: (date: string) => get<DayMap>(`/v1/days/${date}`),
+  hours: (placeId: string) => get<PlaceHours>(`/v1/places/${placeId}/hours`),
   rankings: (dates: string[], origin: string, maxDriveMinutes: number) =>
     Promise.all(
       dates.map((date) =>
@@ -63,6 +66,7 @@ const files: typeof server = {
   days: () => get(`${FORECAST}/days.json`),
   travel: () => get(`${FORECAST}/travel.json`),
   dayMap: (date) => get(`${FORECAST}/days/${date}.json`),
+  hours: (placeId) => get(`${FORECAST}/hours/${placeId}.json`),
   rankings: async (_dates, _origin, maxDriveMinutes) =>
     (await get<DayRanking[]>(`${FORECAST}/rankings.json`)).filter(
       (r) => r.max_drive_minutes === maxDriveMinutes,

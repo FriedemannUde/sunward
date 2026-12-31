@@ -7,10 +7,21 @@ from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.gzip import GZipMiddleware
 
 from sunward import config, strings, travel
-from sunward.models import Day, DayIndex, DayMap, DayRanking, Origin, Place, TravelTimes, UiText
+from sunward.hourly import place_hours
+from sunward.models import (
+    Day,
+    DayIndex,
+    DayMap,
+    DayRanking,
+    Origin,
+    Place,
+    PlaceHours,
+    TravelTimes,
+    UiText,
+)
 from sunward.places import resolve_origin
 from sunward.ranking import map_day, rank_day
-from sunward.store import StoreError, read_day, read_index, read_places
+from sunward.store import StoreError, read_day, read_hours, read_index, read_places
 
 app = FastAPI(title="Sunward", version="1")
 app.add_middleware(GZipMiddleware)
@@ -56,6 +67,18 @@ def day_ranking(
     limit: Annotated[int, Query(ge=1, le=100)] = config.RANKING_LIMIT,
 ) -> DayRanking:
     return rank_day(_day(date), _origin(origin), max_drive_minutes, limit)
+
+
+@app.get("/v1/places/{place_id}/hours")
+def hours(place_id: str) -> PlaceHours:
+    try:
+        index = read_index(config.data_dir())
+        stored = read_hours(config.data_dir(), index.dates)
+    except StoreError as e:
+        raise HTTPException(503, str(e)) from None
+    if place_id not in stored:
+        raise HTTPException(404, f"no forecast for {place_id}")
+    return place_hours(place_id, index.run, stored[place_id])
 
 
 def _day(date: dt.date) -> Day:

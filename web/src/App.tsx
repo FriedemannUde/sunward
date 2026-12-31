@@ -6,6 +6,7 @@ import {
   type DayMap,
   type DayRanking,
   type Origin,
+  type PlaceHours,
   type TravelTimes,
   type UiText,
 } from "./api/client";
@@ -47,6 +48,7 @@ export function App() {
   const [travel, setTravel] = useState<TravelTimes | null>(null);
   const [rankings, setRankings] = useState<DayRanking[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [hours, setHours] = useState<PlaceHours | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
 
   const format = useMemo(() => (text ? new Formatter(text) : null), [text]);
@@ -77,6 +79,11 @@ export function App() {
     return applyLatest(api.rankings(index.dates, origin.id, maxDrive), setRankings, setFailure);
   }, [index, origin, maxDrive]);
 
+  useEffect(() => {
+    if (!selectedId) return;
+    return applyLatest(api.hours(selectedId), setHours, setFailure);
+  }, [selectedId]);
+
   async function changeOrigin(query: string): Promise<void> {
     if (!text) return;
     try {
@@ -104,6 +111,7 @@ export function App() {
         ranking={rankings.find((r) => r.date === date) ?? null}
         selected={selected}
         selectedMinutes={selected ? minutes[selected.place.id] : undefined}
+        selectedHours={hours?.place_id === selectedId ? hours?.days[day.date] : undefined}
         originError={originError}
         maxDrive={maxDrive}
         onOrigin={changeOrigin}

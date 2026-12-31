@@ -2,7 +2,16 @@ import datetime as dt
 
 import pytest
 
-from sunward.models import DailyWeather, Day, ForecastRun, Place, PlaceDay, PlaceKind
+from sunward.models import (
+    DailyWeather,
+    Day,
+    Forecast,
+    ForecastRun,
+    HourlyWeather,
+    Place,
+    PlaceDay,
+    PlaceKind,
+)
 
 RUN = ForecastRun(
     model="best_match",
@@ -28,6 +37,28 @@ def make_weather(place_id: str = "a", /, **values: float) -> DailyWeather:
         "gust_max_kmh": 20.0,
     }
     return DailyWeather.model_validate({"place_id": place_id, "date": DAY, **defaults, **values})
+
+
+def make_hours(place_id: str = "a", date: dt.date = DAY) -> HourlyWeather:
+    """A dry, clear day at 3 °C."""
+    return HourlyWeather(
+        place_id=place_id,
+        date=date,
+        temperature_c=[3] * 24,
+        cloud_cover_pct=[0] * 24,
+        precipitation_mm=[0.0] * 24,
+        weather_code=[0] * 24,
+        is_day=[8 <= h < 16 for h in range(24)],
+    )
+
+
+def make_forecast(place_ids: tuple[str, ...], *dates: dt.date) -> Forecast:
+    keys = [(id, date) for date in dates for id in place_ids]
+    return Forecast(
+        run=RUN,
+        weather=[make_weather(id).model_copy(update={"date": date}) for id, date in keys],
+        hours=[make_hours(id, date) for id, date in keys],
+    )
 
 
 def make_day(*entries: tuple[Place, DailyWeather]) -> Day:

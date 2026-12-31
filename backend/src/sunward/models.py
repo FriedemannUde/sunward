@@ -27,6 +27,9 @@ Whole = Annotated[int, BeforeValidator(_rounded(0))]
 Tenth = Annotated[float, BeforeValidator(_rounded(1))]
 Coordinate = Annotated[float, BeforeValidator(_rounded(4))]  # ~11 m
 
+HOURS_PER_DAY = 24  # also on clock changes: a forecast has one UTC offset throughout
+type Hours[T] = Annotated[list[T], Field(min_length=HOURS_PER_DAY, max_length=HOURS_PER_DAY)]
+
 
 class Frozen(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
@@ -80,9 +83,27 @@ class DailyWeather(Frozen):
     gust_max_kmh: Whole = Field(ge=0)
 
 
+class HourlyWeather(Frozen):
+    """One place and date; each list holds the hours 0 to 23.
+
+    Temperature and clouds apply at the full hour, precipitation to the hour before it.
+    """
+
+    place_id: str
+    date: dt.date
+    temperature_c: Hours[Whole]
+    cloud_cover_pct: Hours[Annotated[Whole, Field(ge=0, le=100)]]
+    precipitation_mm: Hours[Annotated[Tenth, Field(ge=0)]]
+    weather_code: Hours[Annotated[int, Field(ge=0, le=99)]]  # WMO 4677
+    is_day: Hours[bool]
+
+
 class Forecast(Frozen):
+    """`weather` and `hours` cover the same places and dates."""
+
     run: ForecastRun
     weather: list[DailyWeather]
+    hours: list[HourlyWeather]
 
 
 class DayWeather(Frozen):
@@ -91,6 +112,14 @@ class DayWeather(Frozen):
     date: dt.date
     run: ForecastRun
     weather: list[DailyWeather]
+
+
+class DayHours(Frozen):
+    """`days/{date}/hours.json`: hourly values of all places for one date."""
+
+    date: dt.date
+    run: ForecastRun
+    hours: list[HourlyWeather]
 
 
 class IngestSummary(Frozen):
@@ -158,6 +187,32 @@ class RatedPlace(Frozen):
     note: Note
 
 
+class Sky(StrEnum):
+    CLEAR = "clear"
+    PARTLY_CLOUDY = "partly_cloudy"
+    CLOUDY = "cloudy"
+    FOG = "fog"
+    RAIN = "rain"
+    SNOW = "snow"
+    THUNDERSTORM = "thunderstorm"
+
+
+class Hour(Frozen):
+    temperature_c: Whole
+    cloud_cover_pct: Whole
+    precipitation_mm: Tenth  # of the hour before
+    sky: Sky
+    is_day: bool
+
+
+class PlaceHours(Frozen):
+    """The hours 0 to 23 of every forecast date for one place."""
+
+    place_id: str
+    run: ForecastRun
+    days: dict[dt.date, list[Hour]]
+
+
 class RankedPlace(RatedPlace):
     travel: TravelTime
 
@@ -215,3 +270,7 @@ class UiText(Frozen):
     source: str
     attribution: str
     notes: dict[NoteKind, str]
+    hours_title: str
+    hours_explained: str
+    hour: str
+    sky: dict[Sky, str]
