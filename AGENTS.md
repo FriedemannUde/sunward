@@ -29,9 +29,9 @@ them once settled.
   the [audit log](docs/architecture.md#audit-log). Fetch data through the CLI,
   not ad-hoc `curl` or scripts. Batch, cache and back off.
 - Guarding remote writes has one exception: `sunward places import` and
-  `sunward ingest` push to the `data` branch without confirmation. That branch is
-  a [data store](docs/architecture.md#data-ledger), not code. Code is never pushed
-  automatically.
+  `sunward ingest` replace the only commit of the `data` branch without
+  confirmation. That branch is a [data store](docs/architecture.md#data-ledger),
+  not code. Code is never pushed automatically.
 
 ## Product
 

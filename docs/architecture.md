@@ -172,26 +172,30 @@ data after a new run or refetch unchanged data.
 
 ### Data ledger
 
-The **`data` branch** of this repository is the source of truth and audit
-trail for served data, with its own history separate from `main`.
+The **`data` branch** of this repository is the source of truth for served data. It
+holds the places and the current forecast, today and the days ahead, as a single
+commit. Every change replaces that commit, so past forecasts are not kept.
 
 - Locally it is a git worktree at `data/` (`sunward data init`), brought up to
   date with `sunward data pull`.
   `sunward places import` and `sunward ingest` pull, write there, commit and
   push to `origin` without confirmation. The branch serves as a data store: code
   fetches and computes its content, no model writes any of it, and it holds
-  nothing a person could usefully check before the push. A failed push exits
-  non-zero and the next run pushes the commits it left behind.
-- Files are JSON with one list element per line, sorted by id, so `git diff`
-  shows exactly which places changed. `days/index.json` records each ingest:
+  nothing a person could usefully check before the push.
+- A push replaces only the commit its change started from. If the branch has
+  changed in the meantime, the push fails and the command exits non-zero. The new
+  data then stays local until the next pull takes over the published state;
+  running the command again recreates it.
+- Files are JSON with one list element per line, sorted by id, so a diff of two
+  states shows exactly which places changed. `days/index.json` records the ingest:
   start and end time, place count and requests per source.
 - The [published site](#cloud) holds only files derived from the branch.
 
 The data is small (one catalogue, seven day files of a few hundred KB),
 public, CC BY licensed and changes three times a day. Git gives it
-history, diffs and an audit trail at no cost. A separate branch keeps data
-commits out of the code history and can be squashed on its own or moved to a
-separate repository unchanged.
+atomic updates and access control at no cost, and a separate branch can move to a
+separate repository unchanged. Keeping every forecast would grow each full clone
+by hundreds of MB a year for data nobody reads.
 
 ### Audit log
 
