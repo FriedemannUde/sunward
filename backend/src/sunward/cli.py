@@ -81,7 +81,7 @@ def _fail(message: str) -> typer.Exit:
 
 
 def _update(data_dir: Path) -> None:
-    """Start from the ledger's latest state, so the push at the end fast-forwards."""
+    """Start from the published state, the only one the push at the end may replace."""
     try:
         pull(data_dir)
     except StoreError as e:
@@ -90,14 +90,13 @@ def _update(data_dir: Path) -> None:
 
 def _record(data_dir: Path, message: str) -> str:
     """Commit and push the ledger; the status suffix for the command's output line."""
-    committed = commit(data_dir, message)
+    if (replaced := commit(data_dir, message)) is None:
+        return ""
     try:
-        pushed = push(data_dir)
+        pushed = push(data_dir, replaced)
     except StoreError as e:
-        status = "committed locally" if committed else "nothing new"
-        raise _fail(f"{status}; push failed, run `git -C data push`: {e}") from None
-    done = [word for word, flag in (("committed", committed), ("pushed", pushed)) if flag]
-    return f" ({', '.join(done)})" if done else ""
+        raise _fail(f"stored locally; push failed, run the command again: {e}") from None
+    return " (committed, pushed)" if pushed else " (committed)"
 
 
 @app.callback()

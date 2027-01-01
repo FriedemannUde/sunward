@@ -7,8 +7,9 @@ Layout:
     days/{date}/weather.json    daily values per place
     days/{date}/hours.json      hourly values per place
 
-Lists are written one element per line, sorted by id, so `git diff` shows
-exactly which places changed.
+Lists are written one element per line, sorted by id, so a diff of two states
+shows exactly which places changed. The branch is a single commit: every change
+replaces it, so past forecasts do not pile up.
 """
 
 import datetime as dt
@@ -138,34 +139,50 @@ def init_ledger(repo: Path, data_dir: Path) -> str:
     _git(repo, "worktree", "add", "--orphan", "-b", BRANCH, str(data_dir))
     readme = files("sunward").joinpath("data/ledger-readme.md").read_text(encoding="utf-8")
     (data_dir / "README.md").write_text(readme, encoding="utf-8")
-    commit(data_dir, "Start data ledger")
+    _git(data_dir, "add", "--all")
+    _git(data_dir, "commit", "--quiet", "-m", "Start data ledger")
     return f"created branch {BRANCH} at {data_dir}"
 
 
-def commit(data_dir: Path, message: str) -> bool:
-    """Commit all changes in the ledger; False if there was nothing to commit or no ledger."""
+def commit(data_dir: Path, message: str) -> str | None:
+    """Make the current files the ledger's only commit.
+
+    Returns the commit it replaces, for `push`; None if nothing changed or without a ledger.
+    """
     if not (data_dir / ".git").exists():
-        return False
+        return None
     _git(data_dir, "add", "--all")
     if not _git(data_dir, "status", "--porcelain").strip():
-        return False
-    _git(data_dir, "commit", "--quiet", "-m", message)
-    return True
+        return None
+    replaced = _git(data_dir, "rev-parse", "HEAD").strip()
+    tree = _git(data_dir, "write-tree").strip()
+    snapshot = _git(data_dir, "commit-tree", tree, "-m", message).strip()
+    _git(data_dir, "reset", "--quiet", "--soft", snapshot)
+    return replaced
 
 
 def pull(data_dir: Path) -> bool:
-    """Fast-forward the ledger to `origin`; False if no remote."""
+    """Take over the state on `origin`, dropping any other local one; False if no remote."""
     if not _has_origin(data_dir):
         return False
-    _git(data_dir, "pull", "--quiet", "--ff-only", "origin", BRANCH)
+    _git(data_dir, "fetch", "--quiet", "origin", BRANCH)
+    _git(data_dir, "reset", "--quiet", "--hard", "FETCH_HEAD")
     return True
 
 
-def push(data_dir: Path) -> bool:
-    """Push the ledger to `origin`, earlier unpushed commits included; False if no remote."""
+def push(data_dir: Path, replaced: str) -> bool:
+    """Publish the ledger's commit in place of `replaced`; False if no remote.
+
+    Fails if `origin` holds any other commit, so a change made elsewhere is never lost.
+    """
     if not _has_origin(data_dir):
         return False
-    _git(data_dir, "push", "--quiet", "origin", f"HEAD:refs/heads/{BRANCH}")
+    published = _git(data_dir, "branch", "--remotes", "--list", f"origin/{BRANCH}").strip()
+    ref = f"refs/heads/{BRANCH}"
+    expected = replaced if published else ""  # empty: the branch must not exist yet
+    _git(
+        data_dir, "push", "--quiet", f"--force-with-lease={ref}:{expected}", "origin", f"HEAD:{ref}"
+    )
     return True
 
 

@@ -96,44 +96,70 @@ def test_ledger_commits_to_data_branch(tmp_path: Path) -> None:
     assert "created branch data" in init_ledger(repo, data)
     assert "already" in init_ledger(repo, data)
     write_places(data, [make_place("a")])
-    assert commit(data, "Import places")
-    assert not commit(data, "nothing changed")
-    assert git(data, "log", "--format=%s").splitlines() == ["Import places", "Start data ledger"]
+    started = git(data, "rev-parse", "HEAD").strip()
+    assert commit(data, "Import places") == started
+    assert commit(data, "nothing changed") is None
+    assert git(data, "status", "--porcelain") == ""
+    assert git(data, "log", "--format=%s").splitlines() == ["Import places"]
     assert git(repo, "log", "--format=%s", "main").splitlines() == ["main"]
     assert (data / "README.md").is_file()
 
-    assert not push(data)  # no remote
+    assert not push(data, started)  # no remote
     origin = tmp_path / "origin.git"
     git(tmp_path, "init", "--quiet", "--bare", str(origin))
     git(repo, "remote", "add", "origin", str(origin))
-    assert push(data)
-    assert git(origin, "log", "--format=%s", "data").splitlines()[0] == "Import places"
+    assert push(data, started)  # creates the branch
+    write_places(data, [make_place("b")])
+    replaced = commit(data, "Import more places")
+    assert replaced and push(data, replaced)
+    assert git(origin, "log", "--format=%s", "data").splitlines() == ["Import more places"]
 
 
-def test_pull_takes_over_commits_from_elsewhere(tmp_path: Path) -> None:
+def clones(tmp_path: Path) -> tuple[Path, Path, Path]:
+    """An origin whose `data` branch has a history of two commits, and two clones of it."""
     origin, here, there = tmp_path / "origin.git", tmp_path / "here", tmp_path / "there"
     git(tmp_path, "init", "--quiet", "--bare", "-b", "data", str(origin))
     for clone in (here, there):
         git(tmp_path, "clone", "--quiet", str(origin), str(clone))
         git(clone, "config", "user.email", "test@example.com")
         git(clone, "config", "user.name", "Test")
-    write_places(there, [make_place("a")])
-    commit(there, "first")
-    push(there)
-
+    for id in ("old", "a"):
+        write_places(there, [make_place(id)])
+        git(there, "add", "--all")
+        git(there, "commit", "--quiet", "-m", id)
+    git(there, "push", "--quiet", "origin", "data")
     assert pull(here)
-    assert [p.id for p in read_places(here)] == ["a"]
-    write_places(here, [make_place("b")])
-    commit(here, "second")
-    assert push(here)
+    return origin, here, there
 
-    write_places(there, [make_place("c")])
-    commit(there, "diverged")
-    with pytest.raises(StoreError):
-        pull(there)
-    assert [p.id for p in read_places(there)] == ["c"]
+
+def record(data: Path, place_id: str) -> None:
+    write_places(data, [make_place(place_id)])
+    replaced = commit(data, place_id)
+    assert replaced
+    push(data, replaced)
+
+
+def test_a_change_leaves_no_history_on_origin(tmp_path: Path) -> None:
+    origin, here, there = clones(tmp_path)
+    assert git(origin, "log", "--format=%s", "data").splitlines() == ["a", "old"]
+    record(here, "b")
+    assert git(origin, "log", "--format=%s", "data").splitlines() == ["b"]
+    assert pull(there)  # from the old history onto the new commit
+    assert [p.id for p in read_places(there)] == ["b"]
+
+
+def test_push_never_replaces_a_change_from_elsewhere(tmp_path: Path) -> None:
+    origin, here, there = clones(tmp_path)
+    record(here, "b")
+    git(there, "fetch", "--quiet", "origin")  # knowing the change is not having taken it over
+    with pytest.raises(StoreError, match="push"):
+        record(there, "c")
+    assert git(origin, "log", "--format=%s", "data").splitlines() == ["b"]
+    assert pull(there)
+    record(there, "d")
+    assert git(origin, "log", "--format=%s", "data").splitlines() == ["d"]
 
 
 def test_commit_without_ledger_is_a_no_op(tmp_path: Path) -> None:
     write_places(tmp_path, [make_place("a")])
-    assert not commit(tmp_path, "x")
+    assert commit(tmp_path, "x") is None

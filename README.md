@@ -50,7 +50,7 @@ Without the API, as static files from Munich:
 
 | Path | Content |
 | --- | --- |
-| `data/` | Worktree of the `data` branch: the versioned data |
+| `data/` | Worktree of the `data` branch: places and the current forecast |
 | `out/` | Static files for the web app from `sunward export` (gitignored) |
 | `cache/` | Downloads and raw API responses (gitignored) |
 | `logs/audit.jsonl` | Every outgoing HTTP request (gitignored) |

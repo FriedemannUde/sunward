@@ -189,7 +189,9 @@ API.
 
 1. **Value.** Similarity clustering, satellite and terrain layers, real travel
    times and isochrones, sunshine field, LLM summary (Claude API) with
-   an evaluation set; forecast vs DWD observation check.
+   an evaluation set; forecast vs DWD observation check, which has to store the
+   forecasts it compares, since the [data ledger](architecture.md#data-ledger)
+   holds only the current one.
 2. **App (optional).** Expo app to TestFlight.
 
 ## 11. Open questions
