@@ -13,7 +13,7 @@ reads stored day files.
 sunward ingest (Python) ──► Open-Meteo
         │
         ▼
-git branch `data`: places.json, days/index.json, days/{date}/weather.json
+git branch `data`: places.json, days/index.json, days/{date}/{weather,hours}.json
         │
         ▼
 API (FastAPI): ranking, drive times ◄──► web (React + MapLibre)
@@ -70,6 +70,8 @@ Visitors only read static files. `sunward export` runs the same Python functions
 as the local API and writes their results for one origin, Munich:
 
 - **Day map**, one file per date: all places, rated, the same for every origin.
+- **Hours**, one file per place with all dates (about 1 KB compressed), loaded when
+  a place is selected.
 - **Drive times**, one file: minutes to every place.
 - **Rankings**, one file for all dates and all drive times the UI offers. It
   serves the ranking list and the day strip, so a new day loads only its map
@@ -111,7 +113,7 @@ assigned to cells would save requests but lose exactly that.
 ### Ingest
 
 `sunward ingest` is the only path that calls Open-Meteo. It fetches all places
-at once and writes `days/index.json` and `days/{date}/weather.json`. Queries
+at once and writes `days/index.json` and `days/{date}/{weather,hours}.json`. Queries
 and clients read only these files, so clustering works on the full set and
 nothing is loaded per viewport.
 
@@ -137,8 +139,26 @@ of the sun's elevation. With the sun low, as all day in winter, a few W/m²
 under full overcast pass that threshold, so the raw value reports hours of sun
 under a closed cloud deck ([pitfalls](concept.md#9-data-pitfalls)). Cloud
 cover alone would ignore the radiation and count thin high cloud as shade; the
-cap uses both. The two hourly variables keep a request at 8 variables, within
-the 10 that Open-Meteo counts as one call per location.
+cap uses both.
+
+### Hourly values
+
+The ingest requests all hourly values together with the daily ones and stores them.
+Requesting them only when a place is selected would mix two model runs on one card,
+for example a dry day with a wet hour, and would need the derivations a second time
+in the client.
+
+Open-Meteo counts up to 10 variables as one call per location. The request uses
+exactly 10: the daily precipitation amount and hours are derived from the hourly
+values, which gives the same numbers as Open-Meteo's own daily values. Maximum and
+minimum temperature do not follow from the hours and stay daily variables.
+
+The sky of an hour is derived from its amounts first: precipitation makes it rain or
+snow, otherwise cloud cover makes it clear (< 20 %), partly cloudy or cloudy
+(≥ 80 %). The `weather_code` only adds what amounts cannot tell: thunderstorm, fog,
+and rain or snow. If it names no precipitation in a wet hour, up to 1 °C counts as
+snow. So the symbol never contradicts the numbers next to it
+([pitfalls](concept.md#9-data-pitfalls)).
 
 ### Forecast provenance
 
@@ -187,7 +207,7 @@ trail for served data, with its own history separate from `main`.
   start and end time, place count and requests per source.
 - The [published site](#cloud) holds only files derived from the branch.
 
-The data is small (one catalogue, seven day files of a few hundred KB),
+The data is small (one catalogue and about 2 MB for each of the seven days),
 public, CC BY licensed and changes three times a day. Git gives it
 history, diffs and an audit trail at no cost. A separate branch keeps data
 commits out of the code history and can be squashed on its own or moved to a
@@ -214,6 +234,7 @@ sunward places import       # GeoNames → places.json, commit, push
 sunward places candidates --kind peak|town --min-elevation 1000   # CSV for review
 sunward ingest              # fetch forecasts, write day files, commit, push
 sunward day sa --from München --max-drive 2h [--json]
+sunward hours Garmisch-Partenkirchen sa [--json]   # hours of one place
 sunward export              # static files for the web app, from Munich → out/
 sunward serve               # API on localhost:8000 for the web app
 sunward openapi             # OpenAPI schema, source of the web app's types
@@ -233,6 +254,7 @@ GET /v1/travel?origin=...                drive times to all places, by place id
 GET /v1/days                             dates, model run, ingest
 GET /v1/days/{date}                      all places: values, sun share, note
 GET /v1/days/{date}/ranking?origin=...   sunniest places within max_drive_minutes
+GET /v1/places/{place_id}/hours          hours of one place, all dates
 GET /v1/days/{date}/tree                 cluster merge tree (planned)
 GET /v1/days/{date}/overlay.png          sunshine field (planned)
 GET /v1/days/{date}/summary?origin=...   summary text (planned)

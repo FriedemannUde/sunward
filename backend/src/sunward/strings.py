@@ -3,7 +3,7 @@
 import datetime as dt
 
 from sunward import config
-from sunward.models import ForecastRun, Note, NoteKind, UiText
+from sunward.models import ForecastRun, Note, NoteKind, Sky, UiText
 
 WEEKDAYS = ("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So")
 
@@ -15,7 +15,20 @@ NOTES = {
     NoteKind.MIXED: "wechselhaft",
 }
 
+SKY = {
+    Sky.CLEAR: "klar",
+    Sky.PARTLY_CLOUDY: "wolkig",
+    Sky.CLOUDY: "bedeckt",
+    Sky.FOG: "Nebel",
+    Sky.RAIN: "Regen",
+    Sky.SNOW: "Schnee",
+    Sky.THUNDERSTORM: "Gewitter",
+}
+
 COLUMNS = ("#", "Ort", "Sonne", "Anteil", "Max", "Notiz", "Fahrt")
+HOUR_COLUMNS = ("Uhr", "Wetter", "Temp.", "Niederschlag", "Wolken")
+HOURS_EXPLAINED = "Niederschlag der Stunde davor · Bewölkung in %"
+HOURS_TITLE = "{place}, {weekday}, {date}"
 DAY_TITLE = "{weekday}, {date} – ab {origin}, max. {max_drive} Fahrt"
 NO_PLACES = "Keine Orte mit Daten innerhalb der Fahrzeit."
 TRAVEL_ESTIMATE = "Fahrzeiten geschätzt (Luftlinie, keine Routenplanung)."
@@ -52,6 +65,10 @@ WEB = UiText(
     source=SOURCE,
     attribution="Wetter: Open-Meteo (CC BY 4.0) · Orte: GeoNames (CC BY 4.0)",
     notes=NOTES,
+    hours_title="Stündlich",
+    hours_explained=HOURS_EXPLAINED,
+    hour="{hour} Uhr",
+    sky=SKY,
 )
 
 
@@ -76,6 +93,12 @@ def day_title(date: dt.date, origin: str, max_drive_minutes: int) -> str:
         date=date.strftime("%d.%m.%Y"),
         origin=origin,
         max_drive=duration(max_drive_minutes),
+    )
+
+
+def hours_title(place: str, date: dt.date) -> str:
+    return HOURS_TITLE.format(
+        place=place, weekday=WEEKDAYS[date.weekday()], date=date.strftime("%d.%m.%Y")
     )
 
 

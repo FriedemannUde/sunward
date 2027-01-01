@@ -9,6 +9,7 @@ edit by hand.
 | `places.json` | Place catalogue |
 | `days/index.json` | Forecast dates, model run, ingest summary (requests per source) |
 | `days/{date}/weather.json` | Daily values per place |
+| `days/{date}/hours.json` | Hourly values per place |
 
 ## Attribution
 

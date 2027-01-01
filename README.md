@@ -5,6 +5,7 @@
 Find where the sun shines on a given day, within reach. Sunward shows daily
 weather — sunshine hours, maximum temperature, precipitation, wind — as values
 on a map, clustered by location, so you can scan a region and decide where to go.
+Each place also shows the hours of the day: sky, temperature, precipitation, clouds.
 
 ![Map with sunshine hours per place and the sunniest places within a two-hour drive](docs/assets/map.png)
 

@@ -112,6 +112,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/places/{place_id}/hours": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Hours */
+        get: operations["hours_v1_places__place_id__hours_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -205,6 +222,18 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /** Hour */
+        Hour: {
+            /** Temperature C */
+            temperature_c: number;
+            /** Cloud Cover Pct */
+            cloud_cover_pct: number;
+            /** Precipitation Mm */
+            precipitation_mm: number;
+            sky: components["schemas"]["Sky"];
+            /** Is Day */
+            is_day: boolean;
+        };
         /** IngestSummary */
         IngestSummary: {
             /**
@@ -270,6 +299,19 @@ export interface components {
             source_id: string;
         };
         /**
+         * PlaceHours
+         * @description The hours 0 to 23 of every forecast date for one place.
+         */
+        PlaceHours: {
+            /** Place Id */
+            place_id: string;
+            run: components["schemas"]["ForecastRun"];
+            /** Days */
+            days: {
+                [key: string]: components["schemas"]["Hour"][];
+            };
+        };
+        /**
          * PlaceKind
          * @enum {string}
          */
@@ -294,6 +336,11 @@ export interface components {
             sun_share: number;
             note: components["schemas"]["Note"];
         };
+        /**
+         * Sky
+         * @enum {string}
+         */
+        Sky: "clear" | "partly_cloudy" | "cloudy" | "fog" | "rain" | "snow" | "thunderstorm";
         /** TravelTime */
         TravelTime: {
             /** Origin Id */
@@ -392,6 +439,16 @@ export interface components {
             attribution: string;
             /** Notes */
             notes: {
+                [key: string]: string;
+            };
+            /** Hours Title */
+            hours_title: string;
+            /** Hours Explained */
+            hours_explained: string;
+            /** Hour */
+            hour: string;
+            /** Sky */
+            sky: {
                 [key: string]: string;
             };
         };
@@ -575,6 +632,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DayRanking"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    hours_v1_places__place_id__hours_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                place_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaceHours"];
                 };
             };
             /** @description Validation Error */

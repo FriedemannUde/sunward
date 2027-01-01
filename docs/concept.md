@@ -35,6 +35,7 @@ reach.
 - Clustering by distance; splits on zoom.
 - Start location (default Munich) with estimated drive times.
 - Ranking of the sunniest places within a drive time.
+- Hours of the selected place and day: sky, temperature, precipitation, cloud cover.
 - Works in desktop and mobile browsers.
 
 ### Planned
@@ -53,7 +54,8 @@ reach.
 
 - Phenomenon-specific logic (fog, föhn, fronts). Rank and cluster on daily
   values only. Temperature inversion is a motivating example, nothing more.
-- Hour-by-hour weather display beyond what a day decision needs.
+- Hourly values on the map or in the ranking. They detail a place once it is
+  selected; comparing places stays a matter of daily values.
 
 ## 4. UX
 
@@ -77,6 +79,9 @@ Dark UI, single amber accent, Inter + Space Grotesk
   sun < 1 h → "trüb"; else "wechselhaft". Never derived from the daily weather
   code (see §9).
 - **Left panel:** day title, place details on selection, ranking.
+- **Hours:** the place details end with a strip of 24 hours to scroll sideways. It
+  starts at the current hour today and at 7:00 on other days. The symbol follows
+  the amounts below it ([architecture](architecture.md#hourly-values)).
 - **Bottom strip:** seven days, each with the best sunshine value within reach.
 - **Phone:** map and day strip fill the screen, starting around the origin instead
   of with the whole region. The panel follows on scrolling, by swiping the strip,
@@ -91,8 +96,11 @@ Place        id, name, lat, lon, elevation_m, kind (town | peak | station),
              population, country_code, source_id
 DailyWeather place_id, date, sunshine_h, daylight_h, tmax_c, tmin_c,
              precipitation_mm, precipitation_h, gust_max_kmh
+HourlyWeather place_id, date, per hour: temperature_c, cloud_cover_pct,
+             precipitation_mm, weather_code, is_day
 ForecastRun  model, reference_model, reference_run, fetched_at
 DayWeather   date, run, weather[]: days/{date}/weather.json
+DayHours     date, run, hours[]: days/{date}/hours.json
 DayIndex     run, dates, ingest (times, places, requests per source):
              days/index.json
 Day          DayWeather joined with places.json, for ranking and clustering
@@ -102,7 +110,7 @@ ClusterTree  date, nodes[] (id, children, centroid, count, sun_mean/min/max,
 ```
 
 Stored precision (rounded half away from zero in the models): whole numbers for
-temperatures, gusts, precipitation hours and elevation; 0.1 for sunshine (shown
+temperatures, gusts, cloud cover, precipitation hours and elevation; 0.1 for sunshine (shown
 as cluster means, so places match), daylight (legend, share denominator) and
 precipitation (1 mm threshold); 4 decimals (~11 m) for coordinates.
 
@@ -138,7 +146,7 @@ hundred places, too slow in a client for thousands.
 
 | Need | Source | Notes |
 | --- | --- | --- |
-| Forecast | Open-Meteo `/v1/forecast`, daily; sunshine from hourly values | Free for non-commercial use; commercial needs a paid plan. Multi-location requests; limit ~600 location-calls/min |
+| Forecast | Open-Meteo `/v1/forecast`, daily and hourly; daily sunshine and precipitation from hourly values | Free for non-commercial use; commercial needs a paid plan. Multi-location requests; limit ~600 location-calls/min |
 | Models | Open-Meteo best match (DWD ICON-D2/ICON-EU in the region) | Later: compare models (ICON-D2, MeteoSwiss ICON-CH, ECMWF) |
 | Places | GeoNames `cities500` + curated peaks and resorts, filtered by region ([catalogue](architecture.md#place-catalogue)) | CC BY 4.0 |
 | Base map | OpenFreeMap vector tiles | No key |
@@ -159,6 +167,11 @@ API.
 - The daily `weather_code` is the most severe code of the day: a
   mostly dry, overcast day in Munich got code 77 (snow grains). Never use it for
   icons or notes.
+- The hourly `weather_code` can contradict the amounts of the same hour, since
+  `best_match` blends models per variable: dry codes with measurable precipitation
+  and the reverse.
+- Hourly precipitation is the sum of the hour *before* the time stamp;
+  temperature and cloud cover apply at the time stamp.
 - Absolute sunshine hours mislead across seasons; normalize by daylight.
 - Forecasts can miss: on one day the model gave Munich 3.0 h of sun while it
   stayed foggy all day; Garmisch 7.5 h matched. Forecast quality must be

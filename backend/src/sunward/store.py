@@ -5,6 +5,7 @@ Layout:
     places.json                 place catalogue
     days/index.json             dates, model run, ingest summary
     days/{date}/weather.json    daily values per place
+    days/{date}/hours.json      hourly values per place
 
 Lists are written one element per line, sorted by id, so `git diff` shows
 exactly which places changed.
@@ -25,9 +26,11 @@ from pydantic import BaseModel, ValidationError
 from sunward.models import (
     DailyWeather,
     Day,
+    DayHours,
     DayIndex,
     DayWeather,
     Forecast,
+    HourlyWeather,
     IngestSummary,
     Place,
     PlaceDay,
@@ -37,6 +40,7 @@ PLACES = "places.json"
 DAYS = "days"
 INDEX = "index.json"
 WEATHER = "weather.json"
+HOURS = "hours.json"
 BRANCH = "data"
 
 
@@ -72,12 +76,18 @@ def write_days(data_dir: Path, forecast: Forecast, summary: IngestSummary) -> Da
     by_date: dict[dt.date, list[DailyWeather]] = defaultdict(list)
     for w in forecast.weather:
         by_date[w.date].append(w)
+    hours_by_date: dict[dt.date, list[HourlyWeather]] = defaultdict(list)
+    for h in forecast.hours:
+        hours_by_date[h.date].append(h)
 
     root = data_dir / DAYS
     for date, rows in sorted(by_date.items()):
         rows.sort(key=lambda w: w.place_id)
         day = DayWeather(date=date, run=forecast.run, weather=rows)
         _write(root / date.isoformat() / WEATHER, day, "weather")
+        hours = sorted(hours_by_date[date], key=lambda h: h.place_id)
+        day_hours = DayHours(date=date, run=forecast.run, hours=hours)
+        _write(root / date.isoformat() / HOURS, day_hours, "hours")
     index = DayIndex(run=forecast.run, dates=sorted(by_date), ingest=summary)
     _write(root / INDEX, index)
 
@@ -100,6 +110,16 @@ def read_day(data_dir: Path, date: dt.date) -> Day:
         PlaceDay(place=by_id[w.place_id], weather=w) for w in stored.weather if w.place_id in by_id
     ]
     return Day(date=stored.date, run=stored.run, places=entries)
+
+
+def read_hours(data_dir: Path, dates: Sequence[dt.date]) -> dict[str, list[HourlyWeather]]:
+    """The stored hours of these dates by place id, in the order of the dates."""
+    by_place: dict[str, list[HourlyWeather]] = defaultdict(list)
+    for date in dates:
+        path = data_dir / DAYS / date.isoformat() / HOURS
+        for h in _read(path, DayHours, "run `sunward ingest`").hours:
+            by_place[h.place_id].append(h)
+    return dict(by_place)
 
 
 # Git ledger

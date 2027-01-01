@@ -7,6 +7,7 @@ import logging
 import re
 import sys
 from collections import Counter
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Annotated
 from zoneinfo import ZoneInfo
@@ -16,8 +17,9 @@ import typer
 from sunward import config, http, strings
 from sunward.cache import JsonCache
 from sunward.export import export
-from sunward.models import DayRanking, IngestSummary, Place, PlaceKind
-from sunward.places import curated_places, resolve_origin
+from sunward.hourly import place_hours
+from sunward.models import DayIndex, DayRanking, Hour, IngestSummary, Place, PlaceKind
+from sunward.places import curated_places, find_place, resolve_origin
 from sunward.ranking import rank_day
 from sunward.sources import geonames
 from sunward.sources.openmeteo import OpenMeteoClient, OpenMeteoConfig, OpenMeteoError
@@ -28,6 +30,7 @@ from sunward.store import (
     pull,
     push,
     read_day,
+    read_hours,
     read_index,
     read_places,
     write_days,
@@ -203,7 +206,7 @@ def ingest() -> None:
     try:
         with http.client("open-meteo", config.audit_log(), requests) as client:
             om = OpenMeteoClient(client, JsonCache(config.cache_dir()), OpenMeteoConfig())
-            forecast = om.daily(places)
+            forecast = om.forecast(places)
     except OpenMeteoError as e:
         raise _fail(f"Open-Meteo request failed: {e}") from None
     summary = IngestSummary(
@@ -245,10 +248,7 @@ def day(
         raise typer.BadParameter(str(e), param_hint="--from") from None
 
     try:
-        index = read_index(config.data_dir())
-        if date not in index.dates:
-            span = f"{index.dates[0]}..{index.dates[-1]}" if index.dates else "none"
-            raise typer.BadParameter(f"{date} is outside the forecast ({span})", param_hint="DAY")
+        _index_with(date)
         stored = read_day(config.data_dir(), date)
     except StoreError as e:
         raise _fail(str(e)) from None
@@ -258,6 +258,33 @@ def day(
         typer.echo(ranking.model_dump_json(indent=2))
     else:
         typer.echo(render(ranking, tz))
+
+
+@app.command()
+def hours(
+    place: Annotated[str, typer.Argument(help="Place name or id")],
+    day: Annotated[str, typer.Argument(help="heute, morgen, mo..so or YYYY-MM-DD")],
+    as_json: Annotated[bool, typer.Option("--json", help="Machine-readable output")] = False,
+) -> None:
+    """Show the hours of one place and day from the stored forecast."""
+    tz = ZoneInfo(OpenMeteoConfig.timezone)
+    date = parse_day(day, dt.datetime.now(tz).date())
+    if (found := find_place(_places(), place)) is None:
+        raise typer.BadParameter(f"unknown place: {place!r}", param_hint="PLACE")
+    try:
+        index = _index_with(date)
+        stored = read_hours(config.data_dir(), [date]).get(found.id)
+    except StoreError as e:
+        raise _fail(str(e)) from None
+    if stored is None:
+        raise _fail(f"no forecast for {found.name} on {date}")
+    result = place_hours(found.id, index.run, stored)
+    if as_json:
+        typer.echo(result.model_dump_json(indent=2))
+    else:
+        title = strings.hours_title(found.name, date)
+        source = strings.source(index.run, tz)
+        typer.echo("\n".join([title, "", *render_hours(result.days[date]), "", source]))
 
 
 @app.command("export")
@@ -291,6 +318,14 @@ def openapi() -> None:
     typer.echo(json.dumps(api.openapi(), indent=2, ensure_ascii=False))
 
 
+def _index_with(date: dt.date) -> DayIndex:
+    index = read_index(config.data_dir())
+    if date not in index.dates:
+        span = f"{index.dates[0]}..{index.dates[-1]}" if index.dates else "none"
+        raise typer.BadParameter(f"{date} is outside the forecast ({span})", param_hint="DAY")
+    return index
+
+
 def _places() -> tuple[Place, ...]:
     try:
         return read_places(config.data_dir())
@@ -314,14 +349,32 @@ def render(ranking: DayRanking, tz: dt.tzinfo) -> str:
         )
         for i, r in enumerate(ranking.places, 1)
     ]
-    table = [strings.COLUMNS, *rows]
-    widths = [max(len(row[c]) for row in table) for c in range(len(strings.COLUMNS))]
-    right = {0, 2, 3, 4, 6}
-    for row in table:
-        cells = (
-            v.rjust(w) if c in right else v.ljust(w)
-            for c, (v, w) in enumerate(zip(row, widths, strict=True))
-        )
-        lines.append("  ".join(cells).rstrip())
+    lines += _table([strings.COLUMNS, *rows], left={1, 5})
     lines += ["", strings.TRAVEL_ESTIMATE, strings.source(ranking.run, tz)]
     return "\n".join(lines)
+
+
+def render_hours(hours: Sequence[Hour]) -> list[str]:
+    rows = [
+        (
+            f"{i:02d}",
+            strings.SKY[h.sky],
+            f"{h.temperature_c}°",
+            f"{strings.number(h.precipitation_mm)} mm",
+            f"{h.cloud_cover_pct} %",
+        )
+        for i, h in enumerate(hours)
+    ]
+    return [*_table([strings.HOUR_COLUMNS, *rows], left={1}), "", strings.HOURS_EXPLAINED]
+
+
+def _table(rows: Sequence[Sequence[str]], left: set[int]) -> list[str]:
+    """Aligned columns, right-aligned except those in `left`."""
+    widths = [max(map(len, column)) for column in zip(*rows, strict=True)]
+    return [
+        "  ".join(
+            v.ljust(w) if c in left else v.rjust(w)
+            for c, (v, w) in enumerate(zip(row, widths, strict=True))
+        ).rstrip()
+        for row in rows
+    ]

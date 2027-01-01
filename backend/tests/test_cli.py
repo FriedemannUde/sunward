@@ -3,9 +3,10 @@ from zoneinfo import ZoneInfo
 
 import pytest
 import typer
-from conftest import make_day, make_place, make_weather
+from conftest import DAY, RUN, make_day, make_hours, make_place, make_weather
 
-from sunward.cli import parse_day, parse_duration, render
+from sunward.cli import parse_day, parse_duration, render, render_hours
+from sunward.hourly import place_hours
 from sunward.models import Origin
 from sunward.ranking import rank_day
 
@@ -52,3 +53,10 @@ def test_render_shows_source_and_estimate_marker() -> None:
     assert "~1:" in text
     assert "Fahrzeiten geschätzt" in text
     assert "Quelle: Open-Meteo (best_match), Referenzlauf dwd_icon_d2 07.12. 06 UTC" in text
+
+
+def test_render_hours_lists_the_day() -> None:
+    header, *rows = render_hours(place_hours("a", RUN, [make_hours()]).days[DAY])[:25]
+    assert header.split() == ["Uhr", "Wetter", "Temp.", "Niederschlag", "Wolken"]
+    assert [row.split()[0] for row in rows] == [f"{h:02d}" for h in range(24)]
+    assert rows[0].split() == ["00", "klar", "3°", "0,0", "mm", "0", "%"]
