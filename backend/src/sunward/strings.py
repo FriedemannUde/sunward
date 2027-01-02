@@ -61,11 +61,16 @@ WEB = UiText(
     cluster_zoom="Klicken zum Hineinzoomen",
     map_controls={
         "AttributionControl.ToggleAttribution": "Quellen der Karte",
-        "GeolocateControl.FindMyLocation": "Meinen Standort zeigen",
-        "GeolocateControl.LocationNotAvailable": "Standort nicht verfügbar",
+        "NavigationControl.ResetBearing": "Karte nach Norden ausrichten",
         "NavigationControl.ZoomIn": "Hineinzoomen",
         "NavigationControl.ZoomOut": "Herauszoomen",
     },
+    my_location="Meinen Standort zeigen",
+    my_location_denied=(
+        "Dein Browser gibt den Standort nicht frei. Erlaube es in den Einstellungen "
+        "und tippe noch einmal."
+    ),
+    my_location_failed="Dein Standort ließ sich nicht bestimmen. Versuch es noch einmal.",
     source=SOURCE,
     attribution="Wetter: Open-Meteo (CC BY 4.0) · Orte: GeoNames (CC BY 4.0)",
     notes=NOTES,

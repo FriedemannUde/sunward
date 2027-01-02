@@ -328,6 +328,12 @@ export interface components {
             map_controls: {
                 [key: string]: string;
             };
+            /** My Location */
+            my_location: string;
+            /** My Location Denied */
+            my_location_denied: string;
+            /** My Location Failed */
+            my_location_failed: string;
             /** Source */
             source: string;
             /** Attribution */

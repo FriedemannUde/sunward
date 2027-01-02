@@ -719,6 +719,18 @@
             "type": "object",
             "title": "Map Controls"
           },
+          "my_location": {
+            "type": "string",
+            "title": "My Location"
+          },
+          "my_location_denied": {
+            "type": "string",
+            "title": "My Location Denied"
+          },
+          "my_location_failed": {
+            "type": "string",
+            "title": "My Location Failed"
+          },
           "source": {
             "type": "string",
             "title": "Source"
@@ -787,6 +799,9 @@
           "cluster_tmax",
           "cluster_zoom",
           "map_controls",
+          "my_location",
+          "my_location_denied",
+          "my_location_failed",
           "source",
           "attribution",
           "notes",
