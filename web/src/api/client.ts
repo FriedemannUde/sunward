@@ -25,7 +25,9 @@ function get<T>(url: string): Promise<T> {
 }
 
 async function load(url: string): Promise<unknown> {
-  const response = await fetch(url);
+  // Ask the server whether a stored copy is current: the files of one publication belong
+  // together and to the code, and a copy may be older than both.
+  const response = await fetch(url, { cache: "no-cache" });
   if (!response.ok) throw new Error(`Request for ${url} failed with status ${response.status}`);
   return response.json();
 }
