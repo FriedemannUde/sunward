@@ -70,7 +70,7 @@ WEB = UiText(
         "NavigationControl.ZoomOut": "Herauszoomen",
     },
     source=SOURCE,
-    attribution="Wetter: Open-Meteo (CC BY 4.0) · Orte: GeoNames (CC BY 4.0)",
+    attribution="Orte: GeoNames. Beide Quellen unter CC BY 4.0, Daten aufbereitet.",
     notes=NOTES,
     hours_title="Stündlich",
     hours_explained=HOURS_EXPLAINED,

@@ -1,10 +1,16 @@
-import { useEffect, useRef } from "react";
+import { type ReactNode, useEffect, useRef } from "react";
 import type { DayMap, Hour, RatedPlace } from "./api/client";
 import { HourStrip } from "./HourStrip";
 import { RouteLink } from "./RouteLink";
 import { fill, type Formatter } from "./text";
 
 const INSTAGRAM = "https://www.instagram.com/friedemannude/";
+/** The data licences ask for these links, by their names in the text. */
+const SOURCE_LINKS: Record<string, string> = {
+  "Open-Meteo": "https://open-meteo.com/",
+  GeoNames: "https://www.geonames.org/",
+  "CC BY 4.0": "https://creativecommons.org/licenses/by/4.0/deed.de",
+};
 
 type Props = {
   format: Formatter;
@@ -36,9 +42,22 @@ export function Panel({ format, day, selected, selectedHours, onClose }: Props) 
         <a className="feedback" href={INSTAGRAM} target="_blank" rel="noreferrer">
           {text.feedback}
         </a>
-        {format.source(day.run)} {text.attribution}
+        {linkSources(`${format.source(day.run)} ${text.attribution}`)}
       </footer>
     </aside>
+  );
+}
+
+function linkSources(text: string): ReactNode[] {
+  const names = new RegExp(`(${Object.keys(SOURCE_LINKS).join("|")})`);
+  return text.split(names).map((part) =>
+    part in SOURCE_LINKS ? (
+      <a key={part} href={SOURCE_LINKS[part]} target="_blank" rel="noreferrer">
+        {part}
+      </a>
+    ) : (
+      part
+    ),
   );
 }
 
