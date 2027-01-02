@@ -21,46 +21,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/origin": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Origin
-         * @description Resolve a start location once; its id works as `origin` in the other endpoints.
-         */
-        get: operations["origin_v1_origin_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/travel": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Travel Times
-         * @description Drive times from the origin to every place, by place id.
-         */
-        get: operations["travel_times_v1_travel_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/v1/days": {
         parameters: {
             query?: never;
@@ -87,23 +47,6 @@ export interface paths {
         };
         /** Day Map */
         get: operations["day_map_v1_days__date__get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/days/{date}/ranking": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Day Ranking */
-        get: operations["day_ranking_v1_days__date__ranking_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -158,16 +101,6 @@ export interface components {
             gust_max_kmh: number;
         };
         /**
-         * DayIndex
-         * @description `days/index.json`: the dates of the current forecast and how it was made.
-         */
-        DayIndex: {
-            run: components["schemas"]["ForecastRun"];
-            /** Dates */
-            dates: string[];
-            ingest: components["schemas"]["IngestSummary"];
-        };
-        /**
          * DayMap
          * @description All places of one date, rated, as the map shows them.
          */
@@ -183,19 +116,30 @@ export interface components {
             /** Places */
             places: components["schemas"]["RatedPlace"][];
         };
-        /** DayRanking */
-        DayRanking: {
+        /**
+         * DaySummary
+         * @description What tells the days apart at a glance: the sunshine of the sunniest place.
+         */
+        DaySummary: {
             /**
              * Date
              * Format: date
              */
             date: string;
+            /** Sunshine H */
+            sunshine_h: number;
+            /** Sun Share */
+            sun_share: number;
+        };
+        /**
+         * ForecastDays
+         * @description Every date of the current forecast, summarized.
+         */
+        ForecastDays: {
             run: components["schemas"]["ForecastRun"];
-            origin: components["schemas"]["Origin"];
-            /** Max Drive Minutes */
-            max_drive_minutes: number;
-            /** Places */
-            places: components["schemas"]["RankedPlace"][];
+            ingest: components["schemas"]["IngestSummary"];
+            /** Days */
+            days: components["schemas"]["DaySummary"][];
         };
         /**
          * ForecastRun
@@ -253,6 +197,16 @@ export interface components {
                 [key: string]: number;
             };
         };
+        /**
+         * Landmark
+         * @description The nearest larger town; it locates a place and tells equal names apart.
+         */
+        Landmark: {
+            /** Name */
+            name: string;
+            /** Distance Km */
+            distance_km: number;
+        };
         /** Note */
         Note: {
             kind: components["schemas"]["NoteKind"];
@@ -264,20 +218,6 @@ export interface components {
          * @enum {string}
          */
         NoteKind: "wet" | "gusty" | "sunny" | "dull" | "mixed";
-        /**
-         * Origin
-         * @description Start location: a known place or free coordinates.
-         */
-        Origin: {
-            /** Id */
-            id: string;
-            /** Name */
-            name: string;
-            /** Lat */
-            lat: number;
-            /** Lon */
-            lon: number;
-        };
         /** Place */
         Place: {
             /** Id */
@@ -316,21 +256,13 @@ export interface components {
          * @enum {string}
          */
         PlaceKind: "town" | "peak" | "station";
-        /** RankedPlace */
-        RankedPlace: {
-            place: components["schemas"]["Place"];
-            weather: components["schemas"]["DailyWeather"];
-            /** Sun Share */
-            sun_share: number;
-            note: components["schemas"]["Note"];
-            travel: components["schemas"]["TravelTime"];
-        };
         /**
          * RatedPlace
          * @description A place's daily values with everything derived from them.
          */
         RatedPlace: {
             place: components["schemas"]["Place"];
+            landmark: components["schemas"]["Landmark"] | null;
             weather: components["schemas"]["DailyWeather"];
             /** Sun Share */
             sun_share: number;
@@ -341,60 +273,21 @@ export interface components {
          * @enum {string}
          */
         Sky: "clear" | "partly_cloudy" | "cloudy" | "fog" | "rain" | "snow" | "thunderstorm";
-        /** TravelTime */
-        TravelTime: {
-            /** Origin Id */
-            origin_id: string;
-            /** Place Id */
-            place_id: string;
-            /** Minutes */
-            minutes: number;
-            /**
-             * Source
-             * @enum {string}
-             */
-            source: "estimate" | "routing";
-        };
-        /**
-         * TravelTimes
-         * @description Drive times from one origin to every place, independent of the day.
-         */
-        TravelTimes: {
-            /** Origin Id */
-            origin_id: string;
-            /**
-             * Source
-             * @enum {string}
-             */
-            source: "estimate" | "routing";
-            /** Minutes */
-            minutes: {
-                [key: string]: number;
-            };
-        };
         /**
          * UiText
-         * @description German user-facing text of the web app and the drive times it offers.
-         *
-         *     `{name}` marks a value to fill in.
+         * @description German user-facing text of the web app; `{name}` marks a value to fill in.
          */
         UiText: {
             /** Locale */
             locale: string;
             /** App Title */
             app_title: string;
-            /** Origin */
-            origin: string;
-            /** Origin Placeholder */
-            origin_placeholder: string;
-            /** Unknown Origin */
-            unknown_origin: string;
-            /** Max Drive */
-            max_drive: string;
-            /** Max Drive Hours */
-            max_drive_hours: number[];
-            /** Hours */
-            hours: string;
+            /** Search */
+            search: string;
+            /** Search Empty */
+            search_empty: string;
+            /** Select Hint */
+            select_hint: string;
             /** Day Title */
             day_title: string;
             /** Sunshine */
@@ -411,16 +304,10 @@ export interface components {
             gusts: string;
             /** Elevation */
             elevation: string;
-            /** Drive */
-            drive: string;
-            /** Ranking Title */
-            ranking_title: string;
-            /** Ranking Columns */
-            ranking_columns: string;
-            /** No Places */
-            no_places: string;
-            /** Best Within Reach */
-            best_within_reach: string;
+            /** Landmark */
+            landmark: string;
+            /** Best Of Day */
+            best_of_day: string;
             /** Legend */
             legend: string;
             /** Cluster Places */
@@ -431,8 +318,10 @@ export interface components {
             cluster_tmax: string;
             /** Cluster Zoom */
             cluster_zoom: string;
-            /** Travel Estimate */
-            travel_estimate: string;
+            /** Map Controls */
+            map_controls: {
+                [key: string]: string;
+            };
             /** Source */
             source: string;
             /** Attribution */
@@ -494,70 +383,6 @@ export interface operations {
             };
         };
     };
-    origin_v1_origin_get: {
-        parameters: {
-            query?: {
-                /** @description Place name, place id or lat,lon */
-                query?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Origin"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    travel_times_v1_travel_get: {
-        parameters: {
-            query?: {
-                /** @description Place name, place id or lat,lon */
-                origin?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TravelTimes"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     days_v1_days_get: {
         parameters: {
             query?: never;
@@ -573,7 +398,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["DayIndex"];
+                    "application/json": components["schemas"]["ForecastDays"];
                 };
             };
         };
@@ -596,42 +421,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DayMap"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    day_ranking_v1_days__date__ranking_get: {
-        parameters: {
-            query?: {
-                /** @description Place name, place id or lat,lon */
-                origin?: string;
-                max_drive_minutes?: number;
-                limit?: number;
-            };
-            header?: never;
-            path: {
-                date: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DayRanking"];
                 };
             };
             /** @description Validation Error */

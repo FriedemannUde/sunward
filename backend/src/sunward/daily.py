@@ -1,6 +1,20 @@
-"""Derived daily values: sunshine share and note."""
+"""Derived daily values: sunshine share and note of a place, map and summary of a day."""
 
-from sunward.models import DailyWeather, Note, NoteKind
+import statistics
+from collections.abc import Iterable
+
+from sunward.models import (
+    DailyWeather,
+    Day,
+    DayIndex,
+    DayMap,
+    DaySummary,
+    ForecastDays,
+    Note,
+    NoteKind,
+    RatedPlace,
+)
+from sunward.places import landmarks
 
 WET_MM = 1.0
 GUSTY_KMH = 60.0
@@ -25,3 +39,38 @@ def note(weather: DailyWeather) -> Note:
     if weather.sunshine_h < DULL_SUNSHINE_H:
         return Note(kind=NoteKind.DULL)
     return Note(kind=NoteKind.MIXED)
+
+
+def map_day(day: Day) -> DayMap:
+    daylight = [entry.weather.daylight_h for entry in day.places]
+    landmark = landmarks(tuple(entry.place for entry in day.places))
+    return DayMap(
+        date=day.date,
+        run=day.run,
+        daylight_h=statistics.median(daylight) if daylight else 0.0,
+        places=[
+            RatedPlace(
+                place=entry.place,
+                landmark=landmark.get(entry.place.id),
+                weather=entry.weather,
+                sun_share=sun_share(entry.weather),
+                note=note(entry.weather),
+            )
+            for entry in day.places
+        ],
+    )
+
+
+def summarize(index: DayIndex, days: Iterable[Day]) -> ForecastDays:
+    """The sunniest place stands for its day."""
+    summaries = []
+    for day in days:
+        best = max((e.weather for e in day.places), key=lambda w: w.sunshine_h, default=None)
+        summaries.append(
+            DaySummary(
+                date=day.date,
+                sunshine_h=best.sunshine_h if best else 0.0,
+                sun_share=sun_share(best) if best else 0.0,
+            )
+        )
+    return ForecastDays(run=index.run, ingest=index.ingest, days=summaries)

@@ -1,14 +1,17 @@
 """Place lookup and the bundled curated places; the catalogue itself lives in the store."""
 
-import re
+import math
+from collections.abc import Mapping
+from functools import lru_cache
 from importlib.resources import files
 
 from pydantic import TypeAdapter
 
-from sunward.models import Origin, Place
+from sunward.models import Landmark, Place
 
 _PLACES = TypeAdapter(list[Place])
-_COORDINATES = re.compile(r"^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$")
+EARTH_RADIUS_KM = 6371.0
+LANDMARK_POPULATION = 10_000
 
 
 def curated_places() -> list[Place]:
@@ -22,12 +25,21 @@ def find_place(places: tuple[Place, ...], query: str) -> Place | None:
     return max(matches, key=lambda p: p.population or 0, default=None)
 
 
-def resolve_origin(places: tuple[Place, ...], query: str) -> Origin:
-    """Resolve a place name/id or "lat,lon" to an origin."""
-    if match := _COORDINATES.match(query):
-        lat, lon = float(match[1]), float(match[2])
-        return Origin(id=f"{lat:.4f},{lon:.4f}", name=f"{lat:.4f}, {lon:.4f}", lat=lat, lon=lon)
-    place = find_place(places, query)
-    if place is None:
-        raise LookupError(f"unknown place: {query!r}")
-    return Origin(id=place.id, name=place.name, lat=place.lat, lon=place.lon)
+@lru_cache(maxsize=1)  # the same for every day, and every place is compared with every town
+def landmarks(places: tuple[Place, ...]) -> Mapping[str, Landmark]:
+    """The nearest larger town of every place that is none itself, by place id."""
+    towns = [p for p in places if (p.population or 0) >= LANDMARK_POPULATION]
+    if not towns:
+        return {}
+    found = {}
+    for place in set(places).difference(towns):
+        distance, name = min((distance_km(place, town), town.name) for town in towns)
+        found[place.id] = Landmark(name=name, distance_km=distance)
+    return found
+
+
+def distance_km(a: Place, b: Place) -> float:
+    p1, p2 = math.radians(a.lat), math.radians(b.lat)
+    dp, dl = p2 - p1, math.radians(b.lon - a.lon)
+    h = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
+    return 2 * EARTH_RADIUS_KM * math.asin(math.sqrt(h))

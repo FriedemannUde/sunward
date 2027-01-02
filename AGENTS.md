@@ -38,4 +38,4 @@ them once settled.
 - Never invent weather, travel-time or safety facts. Show the source model and
   run time; mark estimates as estimates.
 - The solution must stay independent of specific weather phenomena (fog,
-  fronts, föhn): rank and cluster on daily values, not on phenomenon rules.
+  fronts, föhn): rate and cluster on daily values, not on phenomenon rules.
