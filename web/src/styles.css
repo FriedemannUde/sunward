@@ -446,6 +446,28 @@ h3,
   height: var(--share);
 }
 
+.location {
+  position: relative;
+}
+
+.location-message {
+  position: absolute;
+  top: 0;
+  right: calc(100% + 8px);
+  width: 230px;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.85rem;
+  line-height: 1.4;
+}
+
+.location-message:empty {
+  display: none;
+}
+
 /* Phone: map and days fill the screen, the edge of the panel below hints at more. */
 
 @media (width < 800px) {

@@ -78,6 +78,9 @@ Dark UI, single amber accent, Inter + Space Grotesk
   selects the place and zooms in until it stands alone; a tap on the map only selects.
 - **Zoom:** trackpad pinch, mouse wheel, double click, +/− buttons; clicking a
   cluster zooms into it. Use the map library's native gestures.
+- **Compass:** turns the map back to north and straightens it.
+- **Own location:** a tap marks it and moves the map there. If the browser denies it, a
+  message says so, and the button keeps working.
 - **Color scale:** a continuous ramp by *share of possible sunshine*
   (`sunshine_duration / daylight_duration`), from slate (0 %) through grey and
   amber to light yellow (100 %). Similar values look alike; steps would make

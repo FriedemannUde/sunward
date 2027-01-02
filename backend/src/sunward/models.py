@@ -250,6 +250,9 @@ class UiText(Frozen):
     cluster_tmax: str
     cluster_zoom: str
     map_controls: dict[str, str]  # by MapLibre's locale keys
+    my_location: str
+    my_location_denied: str
+    my_location_failed: str
     source: str
     attribution: str
     notes: dict[NoteKind, str]
