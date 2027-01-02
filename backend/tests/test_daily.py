@@ -1,8 +1,8 @@
 import pytest
-from conftest import make_place, make_weather
+from conftest import RUN, make_day, make_place, make_weather
 
 from sunward import daily, strings
-from sunward.models import NoteKind
+from sunward.models import DayIndex, IngestSummary, NoteKind
 
 
 @pytest.mark.parametrize(
@@ -48,3 +48,17 @@ def test_note_text_is_german() -> None:
 
 def test_number_has_no_negative_zero() -> None:
     assert strings.number(-0.4, 0) == "0"
+
+
+def test_the_sunniest_place_stands_for_its_day() -> None:
+    day = make_day(
+        (make_place("fog"), make_weather("fog", sunshine_h=0)),
+        (make_place("peak"), make_weather("peak", sunshine_h=6.8)),
+    )
+    ingest = IngestSummary(
+        started_at=RUN.fetched_at, finished_at=RUN.fetched_at, places=2, requests={}
+    )
+    index = DayIndex(run=RUN, dates=[day.date], ingest=ingest)
+    [summary] = daily.summarize(index, [day]).days
+    assert (summary.date, summary.sunshine_h) == (day.date, 6.8)
+    assert summary.sun_share == pytest.approx(0.8)

@@ -17,10 +17,6 @@ export class Formatter {
     }).format(value);
   }
 
-  duration(minutes: number): string {
-    return `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, "0")} h`;
-  }
-
   /** A calendar date ("2026-12-12") without shifting it into the local time zone. */
   date(iso: string, options: Intl.DateTimeFormatOptions): string {
     return new Intl.DateTimeFormat(this.text.locale, { ...options, timeZone: "UTC" }).format(
@@ -33,6 +29,16 @@ export class Formatter {
       weekday: this.date(iso, { weekday: "long" }),
       date: this.date(iso, { day: "numeric", month: "long" }),
     });
+  }
+
+  /** Where a place is: elevation and nearest larger town, as far as known. */
+  location({ place, landmark }: RatedPlace): string {
+    return [
+      place.elevation_m != null && fill(this.text.elevation, { elevation: place.elevation_m }),
+      landmark && fill(this.text.landmark, { distance: landmark.distance_km, place: landmark.name }),
+    ]
+      .filter(Boolean)
+      .join(" · ");
   }
 
   note(rated: RatedPlace): string {

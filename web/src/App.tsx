@@ -1,24 +1,23 @@
 import { useEffect, useMemo, useState } from "react";
 import {
-  ApiError,
   api,
-  type DayIndex,
   type DayMap,
-  type DayRanking,
-  type Origin,
+  type DaySummary,
+  type Place,
   type PlaceHours,
-  type TravelTimes,
+  type RatedPlace,
   type UiText,
 } from "./api/client";
 import { DayStrip } from "./DayStrip";
 import { Legend } from "./Legend";
 import { MapView } from "./MapView";
 import { Panel } from "./Panel";
-import { Formatter, fill } from "./text";
+import { PlaceSearch } from "./PlaceSearch";
+import { Formatter } from "./text";
 
-function initialDate(index: DayIndex): string {
+function initialDate(days: DaySummary[]): string {
   const today = new Date().toLocaleDateString("sv-SE"); // ISO date in local time
-  return index.dates.find((d) => d >= today) ?? index.dates[0];
+  return (days.find(({ date }) => date >= today) ?? days[0]).date;
 }
 
 /** Hand over a response unless the effect that asked for it was cleaned up; returns the cleanup. */
@@ -39,27 +38,22 @@ function applyLatest<T>(
 
 export function App() {
   const [text, setText] = useState<UiText | null>(null);
-  const [index, setIndex] = useState<DayIndex | null>(null);
+  const [days, setDays] = useState<DaySummary[]>([]);
   const [date, setDate] = useState<string | null>(null);
-  const [origin, setOrigin] = useState<Origin | null>(null);
-  const [originError, setOriginError] = useState<string | null>(null);
-  const [maxDrive, setMaxDrive] = useState(120);
   const [day, setDay] = useState<DayMap | null>(null);
-  const [travel, setTravel] = useState<TravelTimes | null>(null);
-  const [rankings, setRankings] = useState<DayRanking[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [target, setTarget] = useState<Place | null>(null);
   const [hours, setHours] = useState<PlaceHours | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
 
   const format = useMemo(() => (text ? new Formatter(text) : null), [text]);
 
   useEffect(() => {
-    Promise.all([api.text(), api.days(), api.origin()])
-      .then(([t, i, o]) => {
-        setText(t);
-        setIndex(i);
-        setDate(initialDate(i));
-        setOrigin(o);
+    Promise.all([api.text(), api.days()])
+      .then(([text, { days }]) => {
+        setText(text);
+        setDays(days);
+        setDate(initialDate(days));
       })
       .catch((e: unknown) => setFailure(String(e)));
   }, []);
@@ -70,64 +64,38 @@ export function App() {
   }, [date]);
 
   useEffect(() => {
-    if (!origin) return;
-    return applyLatest(api.travel(origin.id), setTravel, setFailure);
-  }, [origin]);
-
-  useEffect(() => {
-    if (!index || !origin) return;
-    return applyLatest(api.rankings(index.dates, origin.id, maxDrive), setRankings, setFailure);
-  }, [index, origin, maxDrive]);
-
-  useEffect(() => {
     if (!selectedId) return;
     return applyLatest(api.hours(selectedId), setHours, setFailure);
   }, [selectedId]);
 
-  async function changeOrigin(query: string): Promise<void> {
-    if (!text) return;
-    try {
-      setOrigin(await api.origin(query));
-      setOriginError(null);
-      setSelectedId(null);
-    } catch (e) {
-      if (!(e instanceof ApiError && e.status === 422)) throw e;
-      setOriginError(fill(text.unknown_origin, { origin: query }));
-    }
+  function goTo({ place }: RatedPlace): void {
+    setSelectedId(place.id);
+    setTarget({ ...place }); // a new object, so the same place can be found again
   }
 
   if (failure) return <p className="failure">{failure}</p>;
-  if (!format || !day || !date || !origin) return <p className="loading">…</p>;
+  if (!format || !day || !date) return <p className="loading">…</p>;
 
-  const selected = day.places.find((p) => p.place.id === selectedId) ?? null;
-  // Until the drive times of a new origin arrive, those of the old one do not apply.
-  const minutes = travel?.origin_id === origin.id ? travel.minutes : {};
   return (
     <div className="app">
+      <PlaceSearch format={format} places={day.places} onPick={goTo} />
       <Panel
         format={format}
         day={day}
-        origin={origin}
-        ranking={rankings.find((r) => r.date === date) ?? null}
-        selected={selected}
-        selectedMinutes={selected ? minutes[selected.place.id] : undefined}
+        selected={day.places.find((p) => p.place.id === selectedId) ?? null}
         selectedHours={hours?.place_id === selectedId ? hours?.days[day.date] : undefined}
-        originError={originError}
-        maxDrive={maxDrive}
-        onOrigin={changeOrigin}
-        onMaxDrive={setMaxDrive}
-        onSelect={setSelectedId}
+        onClose={() => setSelectedId(null)}
       />
       <main className="stage">
         <MapView
           day={day}
-          origin={origin}
           selectedId={selectedId}
+          target={target}
           onSelect={setSelectedId}
           format={format}
         />
         <Legend format={format} day={day} />
-        <DayStrip format={format} rankings={rankings} selected={date} onSelect={setDate} />
+        <DayStrip format={format} days={days} selected={date} onSelect={setDate} />
       </main>
     </div>
   );

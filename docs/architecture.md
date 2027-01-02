@@ -5,9 +5,8 @@ How Sunward is built and why. Product scope, UX and domain model are in the
 
 ## Overview
 
-Weather is the same for all users; only the start location is personal. So the
-expensive part, fetching forecasts, runs independent of users, and every query
-reads stored day files.
+Weather is the same for all users. So fetching forecasts runs independent of them,
+and every query reads stored day files.
 
 ```text
 sunward ingest (Python) ──► Open-Meteo
@@ -16,7 +15,7 @@ sunward ingest (Python) ──► Open-Meteo
 git branch `data`: places.json, days/index.json, days/{date}/{weather,hours}.json
         │
         ▼
-API (FastAPI): ranking, drive times ◄──► web (React + MapLibre)
+API (FastAPI) or static files ──► web (React + MapLibre)
 ```
 
 ## Stack
@@ -25,7 +24,7 @@ API (FastAPI): ranking, drive times ◄──► web (React + MapLibre)
   httpx, typer, pytest, ruff and mypy (strict).
 - **web/**: Vite, React, TypeScript and MapLibre GL JS.
 
-All domain logic (ingestion, daily values, travel times, ranking) lives in the
+All domain logic (ingestion, daily and hourly values, landmarks) lives in the
 Python core, so there is one implementation to test. Clients only render.
 TypeScript gives the best interactive map on the web and can share code with a
 mobile app through React Native. The Pydantic models are the API contract;
@@ -67,19 +66,13 @@ limit is 100 GB a month. AWS, GCP and Azure do not fit: outside their
 time-limited free trials, budgets only warn and spending has no hard cap.
 
 Visitors only read static files. `sunward export` runs the same Python functions
-as the local API and writes their results for one origin, Munich:
+as the local API and writes every answer as a file:
 
-- **Day map**, one file per date: all places, rated, the same for every origin.
+- **Day map**, one file per date: all places, rated.
 - **Hours**, one file per place with all dates (about 1 KB compressed), loaded when
   a place is selected.
-- **Drive times**, one file: minutes to every place.
-- **Rankings**, one file for all dates and all drive times the UI offers. It
-  serves the ranking list and the day strip, so a new day loads only its map
-  and a new drive time loads nothing.
-- **Index and texts.**
-
-Free choice of the origin stays local: it needs either the API or a drive time
-and a rankings file per origin.
+- **Days and texts**, one file each. The days carry the values of the day strip, so a
+  new day loads only its map.
 
 ## Data
 
@@ -237,9 +230,9 @@ sunward data pull           # latest stored forecast from `origin`
 sunward places import       # GeoNames → places.json, commit, push
 sunward places candidates --kind peak|town --min-elevation 1000   # CSV for review
 sunward ingest              # fetch forecasts, write day files, commit, push
-sunward day sa --from München --max-drive 2h [--json]
+sunward day sa [--json]     # daily values of all places
 sunward hours Garmisch-Partenkirchen sa [--json]   # hours of one place
-sunward export              # static files for the web app, from Munich → out/
+sunward export              # static files for the web app → out/
 sunward serve               # API on localhost:8000 for the web app
 sunward openapi             # OpenAPI schema, source of the web app's types
 ```
@@ -253,23 +246,18 @@ MCP server over the same core functions is the right boundary.
 
 ```text
 GET /v1/text                             German UI text from `sunward.strings`
-GET /v1/origin?query=...                 start location from a name, id or lat,lon
-GET /v1/travel?origin=...                drive times to all places, by place id
-GET /v1/days                             dates, model run, ingest
-GET /v1/days/{date}                      all places: values, sun share, note
-GET /v1/days/{date}/ranking?origin=...   sunniest places within max_drive_minutes
+GET /v1/days                             all dates with their best sunshine, model run, ingest
+GET /v1/days/{date}                      all places: values, sun share, note, landmark
 GET /v1/places/{place_id}/hours          hours of one place, all dates
 GET /v1/days/{date}/tree                 cluster merge tree (planned)
 GET /v1/days/{date}/overlay.png          sunshine field (planned)
-GET /v1/days/{date}/summary?origin=...   summary text (planned)
+GET /v1/days/{date}/summary              summary text (planned)
 ```
 
 Every derived value, including the sun share that colors a marker, comes from
 the Python core, so the web app only renders. Responses are gzip-compressed;
-a day with all places is about 120 KB. Each response depends only on the stored
-data and its own parameters, which keeps it cacheable. Weather depends on the
-day and drive times on the origin, so they are separate and the web app joins
-them by place id: a new origin reloads no weather, a new day no drive times.
+a day with all places is about 130 KB. Each response depends only on the stored
+data and its own parameters, which keeps it cacheable.
 
 ### Web app
 
@@ -278,13 +266,20 @@ them by place id: a new origin reloads no weather, a new day no drive times.
 `sunward openapi`; CI fails when the committed types are stale.
 
 `npm run static` builds and serves the [published](#cloud) variant: it reads the files
-of `sunward export` instead of the API and has no field for the origin. Both
+of `sunward export` instead of the API. Both
 variants share all code except the source of the data in `src/api/client.ts`.
 
-The base map is the OpenFreeMap `dark` style (no key), with borders, water,
-motorways and place names drawn stronger for orientation. Markers are clustered
-by distance in the client and colored by the mean sun share of their places;
-the planned [similarity clustering](concept.md#6-clustering) also
+The base map is the OpenFreeMap `dark` style over a relief of Mapterhorn elevation tiles
+(both without a key), with German names and with borders, water and motorways drawn
+stronger for orientation. Without the relief tiles the map still works. Places of the
+catalogue are named by their markers only, or they would appear twice.
+
+The place search runs in the browser (`src/search.ts`): all places are loaded with the
+day, results appear while typing, and the published site has no server to ask. It finds
+only places of the catalogue, since others have no forecast.
+
+Markers are clustered by distance in the client and colored by the mean sun share of
+their places; the planned [similarity clustering](concept.md#6-clustering) also
 compares their weather.
 
 ## Repository and language

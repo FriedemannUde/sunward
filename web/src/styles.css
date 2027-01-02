@@ -45,15 +45,81 @@ h3,
 
 .app {
   display: grid;
-  grid-template-columns: 380px 1fr;
+  grid-template: "search stage" auto "panel stage" minmax(0, 1fr) / 380px minmax(0, 1fr);
   height: 100dvh;
   gap: 16px;
   padding: 16px;
 }
 
+/* Search */
+
+.search {
+  grid-area: search;
+  position: relative;
+  z-index: 3; /* the results cover the map with its controls, and the panel */
+}
+
+.search input {
+  width: 100%;
+  height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  font-size: 1rem; /* iOS zooms into fields with smaller text */
+}
+
+.search-results {
+  position: absolute;
+  top: calc(100% + 6px);
+  width: 100%;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface-2);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.5);
+}
+
+.search-results ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.search-results li {
+  display: grid;
+  grid-template-columns: 12px minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  padding: 8px 10px;
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.search-results [aria-selected="true"] {
+  background: var(--line);
+}
+
+.search-results small {
+  display: block;
+}
+
+.search-results p {
+  margin: 8px 10px;
+  font-size: 0.85rem;
+  line-height: 1.5;
+}
+
+.search-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+}
+
 /* Panel */
 
 .panel {
+  grid-area: panel;
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -81,59 +147,6 @@ h3,
 .panel h1 {
   margin-top: 16px;
   font-size: 1.8rem;
-}
-
-.panel header p {
-  margin: 4px 0 12px;
-}
-
-.origin {
-  display: grid;
-  gap: 8px;
-}
-
-.origin input {
-  width: 100%;
-  padding: 8px 12px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--surface-2);
-}
-
-.error {
-  margin: 0;
-  color: #ff8a7a;
-}
-
-.segmented {
-  display: flex;
-  gap: 4px;
-  padding: 4px;
-  border-radius: 12px;
-  background: var(--surface-2);
-}
-
-.segmented span {
-  align-self: center;
-  padding: 0 8px;
-  color: var(--muted);
-  font-size: 0.8rem;
-  white-space: nowrap;
-}
-
-.segmented button {
-  flex: 1;
-  padding: 6px 4px;
-  border: 0;
-  border-radius: 8px;
-  background: none;
-  font-size: 0.8rem;
-  cursor: pointer;
-}
-
-.segmented .active {
-  background: var(--text);
-  color: var(--surface);
 }
 
 .card {
@@ -272,58 +285,6 @@ h3,
   font-weight: 600;
 }
 
-.ranking-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  font-size: 0.85rem;
-}
-
-.ranking-head span {
-  color: var(--muted);
-}
-
-.ranking ol {
-  margin: 8px 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.ranking button {
-  display: grid;
-  grid-template-columns: 24px minmax(0, 1fr) auto 3.5rem 2.5rem;
-  gap: 10px;
-  align-items: center;
-  width: 100%;
-  padding: 8px 0;
-  border: 0;
-  background: none;
-  text-align: left;
-  cursor: pointer;
-}
-
-.ranking button > :nth-child(n + 3) {
-  text-align: right;
-  white-space: nowrap;
-}
-
-.ranking .rank {
-  color: var(--muted);
-}
-
-.ranking .name {
-  display: grid;
-  gap: 4px;
-  font-weight: 600;
-  hyphens: auto;
-}
-
-.ranking .bar {
-  display: block;
-  height: 3px;
-  border-radius: 2px;
-}
-
 .panel footer {
   margin-top: auto;
   font-size: 0.75rem;
@@ -333,6 +294,7 @@ h3,
 /* Map stage */
 
 .stage {
+  grid-area: stage;
   position: relative;
   overflow: hidden;
   border-radius: 20px;
@@ -341,15 +303,6 @@ h3,
 .map {
   position: absolute;
   inset: 0;
-}
-
-.origin-marker {
-  width: 14px;
-  height: 14px;
-  border: 3px solid var(--surface);
-  border-radius: 50%;
-  background: #fff;
-  box-shadow: 0 0 0 2px #fff;
 }
 
 .tip .maplibregl-popup-content {
@@ -450,8 +403,7 @@ h3,
 
 @media (width < 800px) {
   .app {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: calc(100svh - 32px) auto;
+    grid-template: "search" 44px "stage" calc(100svh - 84px) "panel" auto / minmax(0, 1fr);
     height: auto;
     gap: 8px;
     padding: 8px;
@@ -460,7 +412,6 @@ h3,
   .stage {
     display: flex;
     flex-direction: column;
-    order: -1;
     gap: 8px;
     border-radius: 0;
   }
@@ -472,13 +423,18 @@ h3,
   }
 
   /* Pinching replaces the zoom buttons, which would cover the attribution. */
-  .map .maplibregl-ctrl-group,
+  .map .maplibregl-ctrl-group:has(.maplibregl-ctrl-zoom-in),
   .legend {
     display: none;
   }
 
   .map .maplibregl-ctrl-attrib {
     font-size: 0.65rem;
+  }
+
+  /* Leaves room for the location button. */
+  .map .maplibregl-ctrl-top-left {
+    max-width: calc(100% - 50px);
   }
 
   .strip {
@@ -539,15 +495,6 @@ h3,
   .sun-dot {
     width: 10px;
     height: 10px;
-  }
-
-  .panel header p {
-    margin: 2px 0 8px;
-    font-size: 0.85rem;
-  }
-
-  .origin {
-    grid-column: 1 / -1;
   }
 
   /* First in the panel, so a tapped place scrolls the map away as little as possible. */

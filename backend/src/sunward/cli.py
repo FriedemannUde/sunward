@@ -4,7 +4,6 @@ import csv
 import datetime as dt
 import json
 import logging
-import re
 import sys
 from collections import Counter
 from collections.abc import Sequence
@@ -16,11 +15,11 @@ import typer
 
 from sunward import config, http, strings
 from sunward.cache import JsonCache
+from sunward.daily import map_day
 from sunward.export import export
 from sunward.hourly import place_hours
-from sunward.models import DayIndex, DayRanking, Hour, IngestSummary, Place, PlaceKind
-from sunward.places import curated_places, find_place, resolve_origin
-from sunward.ranking import rank_day
+from sunward.models import DayIndex, DayMap, Hour, IngestSummary, Place, PlaceKind
+from sunward.places import curated_places, find_place
 from sunward.sources import geonames
 from sunward.sources.openmeteo import OpenMeteoClient, OpenMeteoConfig, OpenMeteoError
 from sunward.store import (
@@ -39,7 +38,7 @@ from sunward.store import (
 
 log = logging.getLogger(__name__)
 
-app = typer.Typer(no_args_is_help=True, help="Find sunny places within reach.")
+app = typer.Typer(no_args_is_help=True, help="Find where the sun shines.")
 places_app = typer.Typer(no_args_is_help=True, help="Manage the place catalogue.")
 data_app = typer.Typer(no_args_is_help=True, help="Manage the git data ledger.")
 app.add_typer(places_app, name="places")
@@ -47,7 +46,6 @@ app.add_typer(data_app, name="data")
 
 _DAY_ALIASES = {"heute": 0, "today": 0, "morgen": 1, "tomorrow": 1}
 _WEEKDAYS = ("mo", "di", "mi", "do", "fr", "sa", "so")
-_DURATION = re.compile(r"^(?:(\d+)h)?(?:(\d+)m(?:in)?)?$")
 
 
 def parse_day(value: str, today: dt.date) -> dt.date:
@@ -61,18 +59,6 @@ def parse_day(value: str, today: dt.date) -> dt.date:
         return dt.date.fromisoformat(key)
     except ValueError:
         raise typer.BadParameter("use heute, morgen, mo..so or YYYY-MM-DD") from None
-
-
-def parse_duration(value: str) -> int:
-    """Minutes from "2h", "90m", "1h30m" or "1:30"."""
-    key = value.strip().casefold()
-    if ":" in key:
-        hours, _, minutes = key.partition(":")
-        if hours.isdigit() and minutes.isdigit():
-            return int(hours) * 60 + int(minutes)
-    elif (match := _DURATION.match(key)) and any(match.groups()):
-        return int(match[1] or 0) * 60 + int(match[2] or 0)
-    raise typer.BadParameter("use for example 2h, 90m, 1h30m or 1:30")
 
 
 def _fail(message: str) -> typer.Exit:
@@ -230,33 +216,17 @@ def ingest() -> None:
 @app.command()
 def day(
     day: Annotated[str, typer.Argument(help="heute, morgen, mo..so or YYYY-MM-DD")],
-    origin: Annotated[
-        str, typer.Option("--from", help="Place name or lat,lon")
-    ] = config.DEFAULT_ORIGIN,
-    max_drive: Annotated[str, typer.Option(help="Maximum drive time, e.g. 2h")] = "2h",
-    limit: Annotated[int, typer.Option(min=1, help="Number of places to show")] = 15,
     as_json: Annotated[bool, typer.Option("--json", help="Machine-readable output")] = False,
 ) -> None:
-    """Rank places by sunshine for one day from the stored forecast."""
+    """Show the daily values of all places from the stored forecast, by name."""
     tz = ZoneInfo(OpenMeteoConfig.timezone)
     date = parse_day(day, dt.datetime.now(tz).date())
-    max_minutes = parse_duration(max_drive)
-    try:
-        start = resolve_origin(_places(), origin)
-    except LookupError as e:
-        raise typer.BadParameter(str(e), param_hint="--from") from None
-
     try:
         _index_with(date)
-        stored = read_day(config.data_dir(), date)
+        result = map_day(read_day(config.data_dir(), date))
     except StoreError as e:
         raise _fail(str(e)) from None
-
-    ranking = rank_day(stored, start, max_minutes, limit)
-    if as_json:
-        typer.echo(ranking.model_dump_json(indent=2))
-    else:
-        typer.echo(render(ranking, tz))
+    typer.echo(result.model_dump_json(indent=2) if as_json else render_day(result, tz))
 
 
 @app.command()
@@ -281,21 +251,19 @@ def hours(
     if as_json:
         typer.echo(result.model_dump_json(indent=2))
     else:
-        title = strings.hours_title(found.name, date)
+        title = f"{found.name}, {strings.day_title(date)}"
         source = strings.source(index.run, tz)
         typer.echo("\n".join([title, "", *render_hours(result.days[date]), "", source]))
 
 
 @app.command("export")
 def export_files() -> None:
-    """Write the stored forecast as static files for the web app, from the default origin."""
+    """Write the stored forecast as static files for the web app."""
     try:
         out_dir = config.export_dir()
         written = export(config.data_dir(), out_dir)
     except (StoreError, config.ConfigError) as e:
         raise _fail(str(e)) from None
-    except LookupError as e:
-        raise _fail(f"default origin: {e}") from None
     typer.echo(f"{len(written)} files -> {out_dir}")
 
 
@@ -332,25 +300,20 @@ def _places() -> tuple[Place, ...]:
         raise _fail(str(e)) from None
 
 
-def render(ranking: DayRanking, tz: dt.tzinfo) -> str:
-    lines = [strings.day_title(ranking.date, ranking.origin.name, ranking.max_drive_minutes), ""]
-    if not ranking.places:
-        return "\n".join([*lines, strings.NO_PLACES])
+def render_day(day: DayMap, tz: dt.tzinfo) -> str:
     rows = [
         (
-            str(i),
             r.place.name,
+            strings.landmark(r.landmark),
             f"{strings.number(r.weather.sunshine_h)} h",
             f"{round(r.sun_share * 100)} %",
             f"{r.weather.tmax_c}°",
             strings.note(r.note),
-            f"~{strings.duration(r.travel.minutes)}",
         )
-        for i, r in enumerate(ranking.places, 1)
+        for r in sorted(day.places, key=lambda r: r.place.name)
     ]
-    lines += _table([strings.COLUMNS, *rows], left={1, 5})
-    lines += ["", strings.TRAVEL_ESTIMATE, strings.source(ranking.run, tz)]
-    return "\n".join(lines)
+    table = _table([strings.COLUMNS, *rows], left={0, 1, 5})
+    return "\n".join([strings.day_title(day.date), "", *table, "", strings.source(day.run, tz)])
 
 
 def render_hours(hours: Sequence[Hour]) -> list[str]:

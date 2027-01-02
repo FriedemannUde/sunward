@@ -2,12 +2,13 @@
 
 **Sunward: to the sun 🚀**
 
-Find where the sun shines on a given day, within reach. Sunward shows daily
+Find where the sun shines on a given day. Sunward shows daily
 weather — sunshine hours, maximum temperature, precipitation, wind — as values
 on a map, clustered by location, so you can scan a region and decide where to go.
 Each place also shows the hours of the day: sky, temperature, precipitation, clouds.
+Search finds a place or peak and zooms to it.
 
-![Map with sunshine hours per place and the sunniest places within a two-hour drive](docs/assets/map.png)
+![Relief map with sunshine hours per place and the details of a selected place](docs/assets/map.png)
 
 **Open it: <https://friedemannude.github.io/sunward/>**, updated three times a day.
 
@@ -22,7 +23,7 @@ cd backend
 uv sync
 uv run sunward data init                              # `data` branch → ../data
 uv run sunward data pull                              # later: latest stored forecast
-uv run sunward day sa --from München --max-drive 2h   # add --json for agents
+uv run sunward day sa                                 # add --json for agents
 uv run pytest && uv run ruff check . && uv run mypy src tests
 uv run sunward serve                                  # API, docs at http://127.0.0.1:8000/docs
 ```
@@ -41,7 +42,7 @@ npm install
 npm run dev                                           # http://localhost:5173
 ```
 
-Without the API, as static files from Munich:
+Without the API, from static files:
 
 ```sh
 (cd backend && uv run sunward export)                 # stored forecast → out/
@@ -60,7 +61,7 @@ Without the API, as static files from Munich:
 
 | Path | Content |
 | --- | --- |
-| `backend/` | Python core: data ingestion, daily values, ranking, API, CLI |
+| `backend/` | Python core: data ingestion, daily values, API, CLI |
 | `web/` | TypeScript web app with MapLibre |
 | `docs/` | Concept, architecture |
 
@@ -68,7 +69,7 @@ Without the API, as static files from Munich:
 
 Weather data: [Open-Meteo](https://open-meteo.com/) (CC BY 4.0).
 Place data: [GeoNames](https://www.geonames.org/) (CC BY 4.0).
-Map data: © OpenStreetMap contributors.
+Map data: © OpenStreetMap contributors. Relief: [Mapterhorn](https://mapterhorn.com/attribution).
 
 ## License
 

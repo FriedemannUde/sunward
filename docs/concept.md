@@ -22,8 +22,7 @@ app.
 | Windy, Ventusky | Hourly layers; no daily summary per place |
 
 Gap: **daily values per place on a fast, zoomable map**, clustered so that a
-region can be scanned at a glance, plus a ranking of the sunniest places within
-reach.
+region can be scanned at a glance.
 
 ## 3. Scope
 
@@ -31,18 +30,19 @@ reach.
 
 - Pick a day (today + 6). See per place: sunshine hours, maximum temperature,
   precipitation, gusts.
-- Dark base map.
+- Dark relief map with German names of places and lakes, readable without knowing the
+  mountains.
+- Search for a place or peak: selects it and zooms to it.
 - Clustering by distance; splits on zoom.
-- Start location (default Munich) with estimated drive times.
-- Ranking of the sunniest places within a drive time.
+- Own location on the map, on request.
 - Hours of the selected place and day: sky, temperature, precipitation, cloud cover.
 - Works in desktop and mobile browsers.
 
 ### Planned
 
 - Clustering by weather similarity (see §6).
-- Satellite and terrain layers; a colored sunshine field.
-- Real drive times.
+- Satellite layer; a colored sunshine field.
+- Drive time to the selected place, from a routing service.
 - Short daily summary written by an LLM.
 - Installable as PWA.
 - Flights to sunny destinations.
@@ -52,9 +52,11 @@ reach.
 
 ### Non-goals
 
-- Phenomenon-specific logic (fog, föhn, fronts). Rank and cluster on daily
+- Phenomenon-specific logic (fog, föhn, fronts). Rate and cluster on daily
   values only. Temperature inversion is a motivating example, nothing more.
-- Hourly values on the map or in the ranking. They detail a place once it is
+- A list of the sunniest places. The map answers that from where you are, and a list by
+  drive time is only as good as its drive times.
+- Hourly values on the map. They detail a place once it is
   selected; comparing places stays a matter of daily values.
 
 ## 4. UX
@@ -64,9 +66,15 @@ Dark UI, single amber accent, Inter + Space Grotesk
 
 - **Single place marker:** colored disc with sunshine hours ("8"), label with
   name and "max° · note".
-- **Cluster marker:** disc with mean sunshine hours and a count badge only.
-  Details (number of places, sunshine range, temperature range) appear **on
-  hover** (tap on mobile); always-visible cluster labels clutter the map.
+- **Cluster marker:** disc with mean sunshine hours, a count badge and the name of its
+  most populous place, so the map names a region at every zoom. Details (number of
+  places, sunshine range, temperature range) appear **on hover** (tap on mobile);
+  always visible, they clutter the map.
+- **Labels** move around the discs or give way. Lakes come before places, since many
+  people find their way by them.
+- **Search:** above the panel, on the phone above the map. Results show elevation and
+  distance to the nearest larger town, which tells equal names apart. Choosing one
+  selects the place and zooms in until it stands alone; a tap on the map only selects.
 - **Zoom:** trackpad pinch, mouse wheel, double click, +/− buttons; clicking a
   cluster zooms into it. Use the map library's native gestures.
 - **Color scale:** a continuous ramp by *share of possible sunshine*
@@ -78,13 +86,13 @@ Dark UI, single amber accent, Inter + Space Grotesk
   Schnee x mm"; gusts ≥ 60 km/h → "Böen x km/h"; sun ≥ 70 % → "sonnig";
   sun < 1 h → "trüb"; else "wechselhaft". Never derived from the daily weather
   code (see §9).
-- **Left panel:** day title, place details on selection, ranking.
+- **Left panel:** day title, place details on selection.
 - **Hours:** the place details end with a strip of 24 hours to scroll sideways. It
   starts at the current hour today and at 7:00 on other days. The symbol follows
   the amounts below it ([architecture](architecture.md#hourly-values)).
-- **Bottom strip:** seven days, each with the best sunshine value within reach.
-- **Phone:** map and day strip fill the screen, starting around the origin instead
-  of with the whole region. The panel follows on scrolling, by swiping the strip,
+- **Bottom strip:** seven days, each with the sunshine of its sunniest place.
+- **Phone:** map and day strip fill the screen, starting with the middle of the
+  region instead of all of it. The panel follows on scrolling, by swiping the strip,
   since a swipe on the map moves the map. Tapping a place scrolls its details into
   view. No zoom buttons and no legend.
 - UI language German. Strings in one module for later i18n.
@@ -103,8 +111,9 @@ DayWeather   date, run, weather[]: days/{date}/weather.json
 DayHours     date, run, hours[]: days/{date}/hours.json
 DayIndex     run, dates, ingest (times, places, requests per source):
              days/index.json
-Day          DayWeather joined with places.json, for ranking and clustering
-TravelTime   origin_id, place_id, minutes, source (estimate | routing)
+Day          DayWeather joined with places.json, for rating and clustering
+RatedPlace   place, landmark (nearest larger town, distance), weather, sun share, note
+DaySummary   date, sunshine of the sunniest place, its sun share
 ClusterTree  date, nodes[] (id, children, centroid, count, sun_mean/min/max,
              tmax_min/max, wet, merge_distance)
 ```
@@ -150,8 +159,9 @@ hundred places, too slow in a client for thousands.
 | Models | Open-Meteo best match (DWD ICON-D2/ICON-EU in the region) | Later: compare models (ICON-D2, MeteoSwiss ICON-CH, ECMWF) |
 | Places | GeoNames `cities500` + curated peaks and resorts, filtered by region ([catalogue](architecture.md#place-catalogue)) | CC BY 4.0 |
 | Base map | OpenFreeMap vector tiles | No key |
-| Satellite, terrain | MapTiler (free key) | |
-| Travel time | openrouteservice matrix + isochrones (free key) | Without routing: estimate `distance × 1.35 / 85 km/h + 12 min`, marked as estimate |
+| Relief | Mapterhorn elevation tiles | No key |
+| Satellite (planned) | MapTiler (free key) | |
+| Drive time (planned) | openrouteservice matrix (free key) | Without live traffic. Up to 3,500 routes per request, so one request covers a start location; 500 requests a day |
 | Observations (evaluation) | DWD open data, station sunshine duration | To measure forecast quality, see §10 |
 | Summary text | Claude API (small, fast model) | Strict schema; only supplied values |
 
@@ -187,8 +197,8 @@ API.
 
 ## 10. Plans
 
-1. **Value.** Similarity clustering, satellite and terrain layers, real travel
-   times and isochrones, sunshine field, LLM summary (Claude API) with
+1. **Value.** Similarity clustering, satellite layer, drive times, sunshine
+   field, LLM summary (Claude API) with
    an evaluation set; forecast vs DWD observation check, which has to store the
    forecasts it compares, since the [data ledger](architecture.md#data-ledger)
    holds only the current one.
@@ -200,5 +210,6 @@ API.
   46.75–48.85, towns ≥ 500). The whole Alps (~13,600 places) needs a paid
   Open-Meteo plan or fewer places ([ingest](architecture.md#ingest)).
 - Cluster similarity thresholds: absolute (2 h) or relative to daylight?
-- Ranking sorts by most sunshine (to 0.1 h) within the drive limit, shorter
-  drive first on ties. Should it weigh drive time ("sun per drive time")?
+- Drive times from where? For fixed start locations a workflow can compute them like the
+  forecast, and visitors still only read files. Any start location needs a request per
+  visitor, with a key that is public on a static site.

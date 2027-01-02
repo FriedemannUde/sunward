@@ -4,7 +4,7 @@ import datetime as dt
 from collections.abc import Callable
 from decimal import ROUND_HALF_UP, Decimal
 from enum import StrEnum
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any
 
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field
 
@@ -53,13 +53,11 @@ class Place(Frozen):
     source_id: str
 
 
-class Origin(Frozen):
-    """Start location: a known place or free coordinates."""
+class Landmark(Frozen):
+    """The nearest larger town; it locates a place and tells equal names apart."""
 
-    id: str
     name: str
-    lat: Coordinate = Field(ge=-90, le=90)
-    lon: Coordinate = Field(ge=-180, le=180)
+    distance_km: Whole = Field(ge=0)  # as the crow flies
 
 
 class ForecastRun(Frozen):
@@ -143,26 +141,11 @@ class PlaceDay(Frozen):
 
 
 class Day(Frozen):
-    """One date joined with the place catalogue, as ranking and clustering use it."""
+    """One date joined with the place catalogue, as rating and clustering use it."""
 
     date: dt.date
     run: ForecastRun
     places: list[PlaceDay]
-
-
-class TravelTime(Frozen):
-    origin_id: str
-    place_id: str
-    minutes: int = Field(ge=0)
-    source: Literal["estimate", "routing"]
-
-
-class TravelTimes(Frozen):
-    """Drive times from one origin to every place, independent of the day."""
-
-    origin_id: str
-    source: Literal["estimate", "routing"]
-    minutes: dict[str, int]  # by place id
 
 
 class NoteKind(StrEnum):
@@ -182,6 +165,7 @@ class RatedPlace(Frozen):
     """A place's daily values with everything derived from them."""
 
     place: Place
+    landmark: Landmark | None  # None for a larger town
     weather: DailyWeather
     sun_share: float = Field(ge=0, le=1)
     note: Note
@@ -213,16 +197,20 @@ class PlaceHours(Frozen):
     days: dict[dt.date, list[Hour]]
 
 
-class RankedPlace(RatedPlace):
-    travel: TravelTime
+class DaySummary(Frozen):
+    """What tells the days apart at a glance: the sunshine of the sunniest place."""
 
-
-class DayRanking(Frozen):
     date: dt.date
+    sunshine_h: Tenth = Field(ge=0, le=24)
+    sun_share: float = Field(ge=0, le=1)
+
+
+class ForecastDays(Frozen):
+    """Every date of the current forecast, summarized."""
+
     run: ForecastRun
-    origin: Origin
-    max_drive_minutes: int
-    places: list[RankedPlace]
+    ingest: IngestSummary
+    days: list[DaySummary]
 
 
 class DayMap(Frozen):
@@ -235,19 +223,13 @@ class DayMap(Frozen):
 
 
 class UiText(Frozen):
-    """German user-facing text of the web app and the drive times it offers.
-
-    `{name}` marks a value to fill in.
-    """
+    """German user-facing text of the web app; `{name}` marks a value to fill in."""
 
     locale: str
     app_title: str
-    origin: str
-    origin_placeholder: str
-    unknown_origin: str
-    max_drive: str
-    max_drive_hours: list[int]
-    hours: str
+    search: str
+    search_empty: str
+    select_hint: str
     day_title: str
     sunshine: str
     sunshine_of: str
@@ -256,17 +238,14 @@ class UiText(Frozen):
     precipitation_none: str
     gusts: str
     elevation: str
-    drive: str
-    ranking_title: str
-    ranking_columns: str
-    no_places: str
-    best_within_reach: str
+    landmark: str
+    best_of_day: str
     legend: str
     cluster_places: str
     cluster_sunshine: str
     cluster_tmax: str
     cluster_zoom: str
-    travel_estimate: str
+    map_controls: dict[str, str]  # by MapLibre's locale keys
     source: str
     attribution: str
     notes: dict[NoteKind, str]

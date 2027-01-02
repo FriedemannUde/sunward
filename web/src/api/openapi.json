@@ -23,92 +23,6 @@
         }
       }
     },
-    "/v1/origin": {
-      "get": {
-        "summary": "Origin",
-        "description": "Resolve a start location once; its id works as `origin` in the other endpoints.",
-        "operationId": "origin_v1_origin_get",
-        "parameters": [
-          {
-            "name": "query",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "description": "Place name, place id or lat,lon",
-              "default": "München",
-              "title": "Query"
-            },
-            "description": "Place name, place id or lat,lon"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Origin"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/v1/travel": {
-      "get": {
-        "summary": "Travel Times",
-        "description": "Drive times from the origin to every place, by place id.",
-        "operationId": "travel_times_v1_travel_get",
-        "parameters": [
-          {
-            "name": "origin",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "description": "Place name, place id or lat,lon",
-              "default": "München",
-              "title": "Origin"
-            },
-            "description": "Place name, place id or lat,lon"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TravelTimes"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/v1/days": {
       "get": {
         "summary": "Days",
@@ -119,7 +33,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/DayIndex"
+                  "$ref": "#/components/schemas/ForecastDays"
                 }
               }
             }
@@ -150,82 +64,6 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/DayMap"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/v1/days/{date}/ranking": {
-      "get": {
-        "summary": "Day Ranking",
-        "operationId": "day_ranking_v1_days__date__ranking_get",
-        "parameters": [
-          {
-            "name": "date",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "date",
-              "title": "Date"
-            }
-          },
-          {
-            "name": "origin",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "description": "Place name, place id or lat,lon",
-              "default": "München",
-              "title": "Origin"
-            },
-            "description": "Place name, place id or lat,lon"
-          },
-          {
-            "name": "max_drive_minutes",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "maximum": 1440,
-              "minimum": 0,
-              "default": 120,
-              "title": "Max Drive Minutes"
-            }
-          },
-          {
-            "name": "limit",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "maximum": 100,
-              "minimum": 1,
-              "default": 10,
-              "title": "Limit"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DayRanking"
                 }
               }
             }
@@ -348,33 +186,6 @@
         ],
         "title": "DailyWeather"
       },
-      "DayIndex": {
-        "properties": {
-          "run": {
-            "$ref": "#/components/schemas/ForecastRun"
-          },
-          "dates": {
-            "items": {
-              "type": "string",
-              "format": "date"
-            },
-            "type": "array",
-            "title": "Dates"
-          },
-          "ingest": {
-            "$ref": "#/components/schemas/IngestSummary"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "run",
-          "dates",
-          "ingest"
-        ],
-        "title": "DayIndex",
-        "description": "`days/index.json`: the dates of the current forecast and how it was made."
-      },
       "DayMap": {
         "properties": {
           "date": {
@@ -408,41 +219,61 @@
         "title": "DayMap",
         "description": "All places of one date, rated, as the map shows them."
       },
-      "DayRanking": {
+      "DaySummary": {
         "properties": {
           "date": {
             "type": "string",
             "format": "date",
             "title": "Date"
           },
-          "run": {
-            "$ref": "#/components/schemas/ForecastRun"
+          "sunshine_h": {
+            "type": "number",
+            "maximum": 24.0,
+            "minimum": 0.0,
+            "title": "Sunshine H"
           },
-          "origin": {
-            "$ref": "#/components/schemas/Origin"
-          },
-          "max_drive_minutes": {
-            "type": "integer",
-            "title": "Max Drive Minutes"
-          },
-          "places": {
-            "items": {
-              "$ref": "#/components/schemas/RankedPlace"
-            },
-            "type": "array",
-            "title": "Places"
+          "sun_share": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Sun Share"
           }
         },
         "additionalProperties": false,
         "type": "object",
         "required": [
           "date",
-          "run",
-          "origin",
-          "max_drive_minutes",
-          "places"
+          "sunshine_h",
+          "sun_share"
         ],
-        "title": "DayRanking"
+        "title": "DaySummary",
+        "description": "What tells the days apart at a glance: the sunshine of the sunniest place."
+      },
+      "ForecastDays": {
+        "properties": {
+          "run": {
+            "$ref": "#/components/schemas/ForecastRun"
+          },
+          "ingest": {
+            "$ref": "#/components/schemas/IngestSummary"
+          },
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/DaySummary"
+            },
+            "type": "array",
+            "title": "Days"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "run",
+          "ingest",
+          "days"
+        ],
+        "title": "ForecastDays",
+        "description": "Every date of the current forecast, summarized."
       },
       "ForecastRun": {
         "properties": {
@@ -556,6 +387,27 @@
         ],
         "title": "IngestSummary"
       },
+      "Landmark": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "distance_km": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Distance Km"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "distance_km"
+        ],
+        "title": "Landmark",
+        "description": "The nearest larger town; it locates a place and tells equal names apart."
+      },
       "Note": {
         "properties": {
           "kind": {
@@ -590,40 +442,6 @@
           "mixed"
         ],
         "title": "NoteKind"
-      },
-      "Origin": {
-        "properties": {
-          "id": {
-            "type": "string",
-            "title": "Id"
-          },
-          "name": {
-            "type": "string",
-            "title": "Name"
-          },
-          "lat": {
-            "type": "number",
-            "maximum": 90.0,
-            "minimum": -90.0,
-            "title": "Lat"
-          },
-          "lon": {
-            "type": "number",
-            "maximum": 180.0,
-            "minimum": -180.0,
-            "title": "Lon"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "id",
-          "name",
-          "lat",
-          "lon"
-        ],
-        "title": "Origin",
-        "description": "Start location: a known place or free coordinates."
       },
       "Place": {
         "properties": {
@@ -747,43 +565,21 @@
         ],
         "title": "PlaceKind"
       },
-      "RankedPlace": {
-        "properties": {
-          "place": {
-            "$ref": "#/components/schemas/Place"
-          },
-          "weather": {
-            "$ref": "#/components/schemas/DailyWeather"
-          },
-          "sun_share": {
-            "type": "number",
-            "maximum": 1.0,
-            "minimum": 0.0,
-            "title": "Sun Share"
-          },
-          "note": {
-            "$ref": "#/components/schemas/Note"
-          },
-          "travel": {
-            "$ref": "#/components/schemas/TravelTime"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "place",
-          "weather",
-          "sun_share",
-          "note",
-          "travel"
-        ],
-        "title": "RankedPlace"
-      },
       "RatedPlace": {
         "properties": {
           "place": {
             "$ref": "#/components/schemas/Place"
           },
+          "landmark": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Landmark"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "weather": {
             "$ref": "#/components/schemas/DailyWeather"
           },
@@ -801,6 +597,7 @@
         "type": "object",
         "required": [
           "place",
+          "landmark",
           "weather",
           "sun_share",
           "note"
@@ -821,72 +618,6 @@
         ],
         "title": "Sky"
       },
-      "TravelTime": {
-        "properties": {
-          "origin_id": {
-            "type": "string",
-            "title": "Origin Id"
-          },
-          "place_id": {
-            "type": "string",
-            "title": "Place Id"
-          },
-          "minutes": {
-            "type": "integer",
-            "minimum": 0.0,
-            "title": "Minutes"
-          },
-          "source": {
-            "type": "string",
-            "enum": [
-              "estimate",
-              "routing"
-            ],
-            "title": "Source"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "origin_id",
-          "place_id",
-          "minutes",
-          "source"
-        ],
-        "title": "TravelTime"
-      },
-      "TravelTimes": {
-        "properties": {
-          "origin_id": {
-            "type": "string",
-            "title": "Origin Id"
-          },
-          "source": {
-            "type": "string",
-            "enum": [
-              "estimate",
-              "routing"
-            ],
-            "title": "Source"
-          },
-          "minutes": {
-            "additionalProperties": {
-              "type": "integer"
-            },
-            "type": "object",
-            "title": "Minutes"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "origin_id",
-          "source",
-          "minutes"
-        ],
-        "title": "TravelTimes",
-        "description": "Drive times from one origin to every place, independent of the day."
-      },
       "UiText": {
         "properties": {
           "locale": {
@@ -897,32 +628,17 @@
             "type": "string",
             "title": "App Title"
           },
-          "origin": {
+          "search": {
             "type": "string",
-            "title": "Origin"
+            "title": "Search"
           },
-          "origin_placeholder": {
+          "search_empty": {
             "type": "string",
-            "title": "Origin Placeholder"
+            "title": "Search Empty"
           },
-          "unknown_origin": {
+          "select_hint": {
             "type": "string",
-            "title": "Unknown Origin"
-          },
-          "max_drive": {
-            "type": "string",
-            "title": "Max Drive"
-          },
-          "max_drive_hours": {
-            "items": {
-              "type": "integer"
-            },
-            "type": "array",
-            "title": "Max Drive Hours"
-          },
-          "hours": {
-            "type": "string",
-            "title": "Hours"
+            "title": "Select Hint"
           },
           "day_title": {
             "type": "string",
@@ -956,25 +672,13 @@
             "type": "string",
             "title": "Elevation"
           },
-          "drive": {
+          "landmark": {
             "type": "string",
-            "title": "Drive"
+            "title": "Landmark"
           },
-          "ranking_title": {
+          "best_of_day": {
             "type": "string",
-            "title": "Ranking Title"
-          },
-          "ranking_columns": {
-            "type": "string",
-            "title": "Ranking Columns"
-          },
-          "no_places": {
-            "type": "string",
-            "title": "No Places"
-          },
-          "best_within_reach": {
-            "type": "string",
-            "title": "Best Within Reach"
+            "title": "Best Of Day"
           },
           "legend": {
             "type": "string",
@@ -996,9 +700,12 @@
             "type": "string",
             "title": "Cluster Zoom"
           },
-          "travel_estimate": {
-            "type": "string",
-            "title": "Travel Estimate"
+          "map_controls": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Map Controls"
           },
           "source": {
             "type": "string",
@@ -1046,12 +753,9 @@
         "required": [
           "locale",
           "app_title",
-          "origin",
-          "origin_placeholder",
-          "unknown_origin",
-          "max_drive",
-          "max_drive_hours",
-          "hours",
+          "search",
+          "search_empty",
+          "select_hint",
           "day_title",
           "sunshine",
           "sunshine_of",
@@ -1060,17 +764,14 @@
           "precipitation_none",
           "gusts",
           "elevation",
-          "drive",
-          "ranking_title",
-          "ranking_columns",
-          "no_places",
-          "best_within_reach",
+          "landmark",
+          "best_of_day",
           "legend",
           "cluster_places",
           "cluster_sunshine",
           "cluster_tmax",
           "cluster_zoom",
-          "travel_estimate",
+          "map_controls",
           "source",
           "attribution",
           "notes",
@@ -1080,7 +781,7 @@
           "sky"
         ],
         "title": "UiText",
-        "description": "German user-facing text of the web app and the drive times it offers.\n\n`{name}` marks a value to fill in."
+        "description": "German user-facing text of the web app; `{name}` marks a value to fill in."
       },
       "ValidationError": {
         "properties": {

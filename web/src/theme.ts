@@ -13,7 +13,6 @@ export const SUN_RAMP: [share: number, color: string][] = [
 export const DARK_TEXT_FROM = 0.4;
 export const LIGHT_TEXT = "#f4f6f8";
 export const DARK_TEXT = "#1b2129";
-export const ACCENT = "#ffc94d";
 export const SURFACE = "#1b2129";
 
 function rgb(hex: string): number[] {
