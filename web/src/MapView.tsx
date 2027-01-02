@@ -15,7 +15,6 @@ import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import { useEffect, useRef } from "react";
 import type { DayMap, Place } from "./api/client";
 import { BASEMAP_STYLE, LAKE_NAMES, strengthenBasemap } from "./basemap";
-import { LocationControl } from "./LocationControl";
 import { fill, type Formatter } from "./text";
 import { DARK_TEXT, DARK_TEXT_FROM, LIGHT_TEXT, SUN_RAMP, SURFACE } from "./theme";
 
@@ -131,7 +130,6 @@ export function MapView({ day, selectedId, target, onSelect, format }: Props) {
     });
     map.current = m;
     m.addControl(new NavigationControl({ showCompass: false }), "top-right");
-    m.addControl(new LocationControl(format.text), "top-right");
     // On its own, since phones hide the zoom buttons. Also straightens a tilted map.
     m.addControl(new NavigationControl({ showZoom: false, visualizePitch: true }), "top-right");
     m.addControl(new AttributionControl({ compact: true }), "top-left");

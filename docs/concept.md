@@ -34,7 +34,6 @@ region can be scanned at a glance.
   mountains.
 - Search for a place or peak: selects it and zooms to it.
 - Clustering by distance; splits on zoom.
-- Own location on the map, on request.
 - Route to the selected place in Google Maps, with the drive time in current traffic.
 - Hours of the selected place and day: sky, temperature, precipitation, cloud cover.
 - Works in desktop and mobile browsers.
@@ -79,8 +78,6 @@ Dark UI, single amber accent, Inter + Space Grotesk
 - **Zoom:** trackpad pinch, mouse wheel, double click, +/− buttons; clicking a
   cluster zooms into it. Use the map library's native gestures.
 - **Compass:** turns the map back to north and straightens it.
-- **Own location:** a tap marks it and moves the map there. If the browser denies it, a
-  message says so, and the button keeps working.
 - **Color scale:** a continuous ramp by *share of possible sunshine*
   (`sunshine_duration / daylight_duration`), from slate (0 %) through grey and
   amber to light yellow (100 %). Similar values look alike; steps would make
