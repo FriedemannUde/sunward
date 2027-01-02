@@ -306,6 +306,12 @@ export interface components {
             elevation: string;
             /** Landmark */
             landmark: string;
+            /** Route */
+            route: string;
+            /** Route Start */
+            route_start: string;
+            /** Route Start Default */
+            route_start_default: string;
             /** Best Of Day */
             best_of_day: string;
             /** Legend */

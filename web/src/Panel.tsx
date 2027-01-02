@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import type { DayMap, Hour, RatedPlace } from "./api/client";
 import { HourStrip } from "./HourStrip";
+import { RouteLink } from "./RouteLink";
 import { fill, type Formatter } from "./text";
 
 type Props = {
@@ -89,6 +90,7 @@ function PlaceCard({ format, rated, hours, onClose }: PlaceCardProps) {
         </div>
       </dl>
       <p className="note">{format.note(rated)}</p>
+      <RouteLink format={format} place={place} />
       <HourStrip key={weather.date} format={format} date={weather.date} hours={hours} />
     </section>
   );

@@ -676,6 +676,18 @@
             "type": "string",
             "title": "Landmark"
           },
+          "route": {
+            "type": "string",
+            "title": "Route"
+          },
+          "route_start": {
+            "type": "string",
+            "title": "Route Start"
+          },
+          "route_start_default": {
+            "type": "string",
+            "title": "Route Start Default"
+          },
           "best_of_day": {
             "type": "string",
             "title": "Best Of Day"
@@ -765,6 +777,9 @@
           "gusts",
           "elevation",
           "landmark",
+          "route",
+          "route_start",
+          "route_start_default",
           "best_of_day",
           "legend",
           "cluster_places",

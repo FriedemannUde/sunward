@@ -324,8 +324,8 @@ export function MapView({ day, selectedId, target, onSelect, format }: Props) {
 
   useEffect(() => {
     if (!target) return;
-    // On a phone the details scroll into view below, which leaves the lower half of the map.
-    const down = matchMedia(PHONE).matches ? container.current!.clientHeight / 4 : 0;
+    // On a phone the details scroll into view below, which leaves only the lowest part of the map.
+    const down = matchMedia(PHONE).matches ? container.current!.clientHeight * 0.37 : 0;
     map.current!.flyTo({
       center: [target.lon, target.lat],
       zoom: PLACE_ZOOM,

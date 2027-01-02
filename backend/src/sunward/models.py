@@ -239,6 +239,9 @@ class UiText(Frozen):
     gusts: str
     elevation: str
     landmark: str
+    route: str
+    route_start: str
+    route_start_default: str
     best_of_day: str
     legend: str
     cluster_places: str
