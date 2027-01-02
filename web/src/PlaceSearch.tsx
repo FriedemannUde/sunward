@@ -54,7 +54,13 @@ export function PlaceSearch({ format, places, onPick }: Props) {
         ref={input}
         type="search"
         enterKeyHint="search"
+        // The results are the only suggestions: no saved entries, corrections or completions.
+        name="search"
         autoComplete="off"
+        autoCorrect="off"
+        autoCapitalize="off"
+        spellCheck={false}
+        {...{ writingsuggestions: "false" }} // not yet in React's types
         value={query}
         placeholder={text.search}
         aria-label={text.search}
