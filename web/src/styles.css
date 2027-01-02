@@ -333,6 +333,13 @@ h3,
   line-height: 1.5;
 }
 
+.feedback {
+  display: block;
+  margin-bottom: 12px;
+  color: var(--text);
+  font-size: 0.85rem;
+}
+
 /* Map stage */
 
 .stage {
@@ -370,9 +377,7 @@ h3,
 }
 
 .legend h3 {
-  font-size: 0.75rem;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-size: 0.8rem;
 }
 
 .legend-ramp {
@@ -466,8 +471,18 @@ h3,
 
   /* Pinching replaces the zoom buttons, which would cover the attribution. */
   .map .maplibregl-ctrl-group:has(.maplibregl-ctrl-zoom-in),
-  .legend {
+  .legend-ramp,
+  .legend-ticks {
     display: none;
+  }
+
+  /* Above the map, so the map stays next to the details of a selected place. */
+  .legend {
+    position: static;
+    order: -1;
+    padding: 0;
+    background: none;
+    text-align: center;
   }
 
   .map .maplibregl-ctrl-attrib {

@@ -640,6 +640,10 @@
             "type": "string",
             "title": "Select Hint"
           },
+          "feedback": {
+            "type": "string",
+            "title": "Feedback"
+          },
           "day_title": {
             "type": "string",
             "title": "Day Title"
@@ -768,6 +772,7 @@
           "search",
           "search_empty",
           "select_hint",
+          "feedback",
           "day_title",
           "sunshine",
           "sunshine_of",

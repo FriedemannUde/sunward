@@ -87,7 +87,8 @@ Dark UI, single amber accent, Inter + Space Grotesk
   Schnee x mm"; gusts ≥ 60 km/h → "Böen x km/h"; sun ≥ 70 % → "sonnig";
   sun < 1 h → "trüb"; else "wechselhaft". Never derived from the daily weather
   code (see §9).
-- **Left panel:** day title, place details on selection.
+- **Left panel:** day title, then what the numbers mean, or the details of the selected
+  place. It ends with a feedback link to Instagram, which needs neither a form nor a server.
 - **Route:** the place details link to the directions in Google Maps, which know the
   traffic and need neither a key nor a server. The start is free text, kept in the browser;
   without one the route begins at the own location. The destination are the coordinates,
@@ -99,7 +100,8 @@ Dark UI, single amber accent, Inter + Space Grotesk
 - **Phone:** map and day strip fill the screen, starting with the middle of the
   region instead of all of it. The panel follows on scrolling, by swiping the strip,
   since a swipe on the map moves the map. Tapping a place scrolls its details into
-  view. No zoom buttons and no legend.
+  view. No zoom buttons; the legend is one line above the map that says
+  what the numbers are.
 - UI language German. Strings in one module for later i18n.
 
 ## 5. Domain model

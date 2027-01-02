@@ -288,6 +288,8 @@ export interface components {
             search_empty: string;
             /** Select Hint */
             select_hint: string;
+            /** Feedback */
+            feedback: string;
             /** Day Title */
             day_title: string;
             /** Sunshine */
