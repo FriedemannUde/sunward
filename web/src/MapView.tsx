@@ -26,6 +26,8 @@ const SOURCE = "places";
 const START_WIDTH = 2.7; // degrees of longitude, about 200 km
 /** Where styles.css puts the panel below the map. */
 const PHONE = "(width < 800px)";
+/** How long OpenStreetMap asks to show its attribution on an untouched map. */
+const SOURCES_SHOWN_MS = 5000;
 /** Close enough to tell a place from its neighbours; from here on none are clustered. */
 const PLACE_ZOOM = 11;
 
@@ -133,6 +135,7 @@ export function MapView({ day, selectedId, target, onSelect, format }: Props) {
     // On its own, since phones hide the zoom buttons. Also straightens a tilted map.
     m.addControl(new NavigationControl({ showZoom: false, visualizePitch: true }), "top-right");
     m.addControl(new AttributionControl({ compact: true }), "top-left");
+    collapseSourcesAfterStart(m);
     const popup = new Popup({ closeButton: false, offset: 18, className: "tip" });
 
     // Not "load", which waits for all tiles: the markers must not depend on the relief.
@@ -339,6 +342,19 @@ export function MapView({ day, selectedId, target, onSelect, format }: Props) {
   }, [selectedId]);
 
   return <div ref={container} className="map" />;
+}
+
+/** MapLibre itself collapses the map's sources only on dragging. */
+function collapseSourcesAfterStart(m: MapLibre): void {
+  const collapse = () =>
+    m
+      .getContainer()
+      .querySelector(".maplibregl-ctrl-attrib")
+      ?.classList.remove("maplibregl-compact-show");
+  m.on("click", collapse);
+  m.on("zoomstart", collapse);
+  // Counts from "load", since the sources appear only once the base map is there.
+  m.once("load", () => setTimeout(collapse, SOURCES_SHOWN_MS));
 }
 
 function applySelection(m: MapLibre, selectedId: string | null): void {
