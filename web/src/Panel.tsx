@@ -4,6 +4,8 @@ import { HourStrip } from "./HourStrip";
 import { RouteLink } from "./RouteLink";
 import { fill, type Formatter } from "./text";
 
+const INSTAGRAM = "https://www.instagram.com/friedemannude/";
+
 type Props = {
   format: Formatter;
   day: DayMap;
@@ -31,6 +33,9 @@ export function Panel({ format, day, selected, selectedHours, onClose }: Props) 
       )}
 
       <footer className="muted">
+        <a className="feedback" href={INSTAGRAM} target="_blank" rel="noreferrer">
+          {text.feedback}
+        </a>
         {format.source(day.run)} {text.attribution}
       </footer>
     </aside>

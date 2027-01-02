@@ -40,7 +40,11 @@ WEB = UiText(
         "Kein Treffer. Die Karte zeigt die Nordalpen und ihr Vorland: "
         f"Orte ab {config.MIN_POPULATION} Einwohnern und bekannte Gipfel."
     ),
-    select_hint="Wähle einen Ort in der Karte oder suche ihn, um sein Wetter zu sehen.",
+    select_hint=(
+        "Die Zahlen auf der Karte zeigen, wie viele Stunden an diesem Tag die Sonne scheinen "
+        "soll. Wähle einen Ort oder suche ihn, um sein Wetter zu sehen."
+    ),
+    feedback="Fehlt etwas oder stimmt etwas nicht? Schreib mir auf Instagram ↗",
     day_title=DAY_TITLE,
     sunshine="Sonne",
     sunshine_of="von {daylight} h",
@@ -54,7 +58,7 @@ WEB = UiText(
     route_start="Start",
     route_start_default="Mein Standort",
     best_of_day="bis {sunshine} h",
-    legend="Sonnenstunden · {daylight} h möglich",
+    legend="Zahl = Sonnenstunden · {daylight} h möglich",
     cluster_places="{count} Orte",
     cluster_sunshine="Sonne {min}–{max} h",
     cluster_tmax="Max. {min}° bis {max}°",

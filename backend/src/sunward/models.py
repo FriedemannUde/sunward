@@ -230,6 +230,7 @@ class UiText(Frozen):
     search: str
     search_empty: str
     select_hint: str
+    feedback: str
     day_title: str
     sunshine: str
     sunshine_of: str
