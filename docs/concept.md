@@ -35,6 +35,7 @@ region can be scanned at a glance.
 - Search for a place or peak: selects it and zooms to it.
 - Clustering by distance; splits on zoom.
 - Own location on the map, on request.
+- Route to the selected place in Google Maps, with the drive time in current traffic.
 - Hours of the selected place and day: sky, temperature, precipitation, cloud cover.
 - Works in desktop and mobile browsers.
 
@@ -42,7 +43,7 @@ region can be scanned at a glance.
 
 - Clustering by weather similarity (see §6).
 - Satellite layer; a colored sunshine field.
-- Drive time to the selected place, from a routing service.
+- Drive time in the place details, from a routing service.
 - Short daily summary written by an LLM.
 - Installable as PWA.
 - Flights to sunny destinations.
@@ -87,6 +88,10 @@ Dark UI, single amber accent, Inter + Space Grotesk
   sun < 1 h → "trüb"; else "wechselhaft". Never derived from the daily weather
   code (see §9).
 - **Left panel:** day title, place details on selection.
+- **Route:** the place details link to the directions in Google Maps, which know the
+  traffic and need neither a key nor a server. The start is free text, kept in the browser;
+  without one the route begins at the own location. The destination are the coordinates,
+  since names are ambiguous; for a peak Google Maps leads to the nearest point by road.
 - **Hours:** the place details end with a strip of 24 hours to scroll sideways. It
   starts at the current hour today and at 7:00 on other days. The symbol follows
   the amounts below it ([architecture](architecture.md#hourly-values)).

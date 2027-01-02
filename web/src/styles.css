@@ -181,6 +181,48 @@ h3,
   margin-top: 12px;
 }
 
+.route {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.route label {
+  display: flex;
+  flex: 1;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font-size: 0.8rem;
+}
+
+.route input {
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  font-size: 1rem; /* iOS zooms into fields with smaller text */
+}
+
+.route label:focus-within {
+  border-color: var(--text);
+}
+
+.route a {
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: var(--line);
+  color: var(--text);
+  font-size: 0.85rem;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
 .hours {
   margin-top: 14px;
 }
